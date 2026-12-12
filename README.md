@@ -2,14 +2,16 @@
 
 An internal planning workbench for a US appliance manufacturer: inspect regional shortages and excess stock, simulate transfers and factory-order changes across W34–W41, compare eight-week cost against doing nothing, and retain approved plans with their rationale.
 
-**Current status:** runnable local preview with real starter data, deterministic Java simulations, and an exception-first workbench. AI extraction, final operational guardrails, the approval ledger, reviewer authorization, and AWS deployment remain in progress. Approval is deliberately disabled. See the [build direction](docs/BUILD_PLAN.md) (the single plan for remaining work), [design decisions](DECISIONS.md), and [verification evidence](docs/VERIFICATION.md).
+**Reviewer demo** — [Open the planner](https://d2hw8ks5ny3das.cloudfront.net/) or [inspect the portfolio API](https://d2hw8ks5ny3das.cloudfront.net/api/portfolio). Use the reviewer login supplied separately. The same login protects the page and API.
+
+**Try one plan.** Open AP-RF01, add a 20-unit expedited transfer from West to Northeast in W34, then simulate the eight-week impact. Select **Save server draft** and reopen the resulting URL to see the stored actions. In **Open assistant**, enter row 168 and select **Explain message** to see a cited source excerpt. Operational rules and final approval are still being built.
 
 ## What works
 
 - Java ingestion of all 76,267 CSV/JSONL records into an immutable, checksummed relational snapshot; PO reconciliation and repeat-import protection.
 - Eight-week baseline and draft simulation: transfer lag, physical stock conservation, PO mutability/fees, EOL checks, lost margin, regional SLA fees, holding, and overflow.
 - Portfolio cost bridge, service metrics, filters, SKU/DC waterfalls, PO lines, and 104-week sell-in/sell-out history with missing-feed handling.
-- Local-browser drafts, export, stale-result prevention and explicit validation errors. These are not server-side approved plans.
+- Device drafts, versioned server saves, shareable draft URLs and stale-write protection. Saving a draft keeps it available for further editing.
 - Manual planning starts without an AI key. No canned recommendation is presented as an AI response.
 
 ## Run locally
@@ -64,7 +66,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Compose publishes only the frontend, on localhost by default (`FRONTEND_BIND`/`FRONTEND_PORT`), and keeps PostgreSQL/API internal. On AWS the frontend is published on port 80 for CloudFront, and the security group admits only CloudFront; see the AWS section of [DECISIONS.md](DECISIONS.md) and the [architecture diagram](docs/aws-architecture.svg). PostgreSQL uses a named persistent volume. **The Docker/PostgreSQL path has not yet been executed in this environment**, which lacks Docker. Do not treat these files as a completed public deployment.
+Compose publishes only the frontend, on localhost by default (`FRONTEND_BIND`/`FRONTEND_PORT`), and keeps PostgreSQL/API internal. On AWS the frontend is published on port 80 for CloudFront, and the security group admits only CloudFront; see the AWS section of [DECISIONS.md](DECISIONS.md) and the [architecture diagram](docs/aws-architecture.svg). Local Compose uses a named PostgreSQL volume. The hosted release mounts a separate encrypted EBS disk.
 
 ## Configuration
 
@@ -93,12 +95,12 @@ Java Spring Boot
   ├── simulation: pure deterministic eight-week engine
   ├── planning: baseline cache, scenario comparisons, history queries
   ├── api: validated requests and structured errors
-  └── ai: planned — Claude Sonnet 5.5 via Spring AI 2.x for rule extraction and the copilot
+  └── ai: cited message reviews with Sonnet 5.5; rule extraction and copilot tools planned
           │
 Relational database (H2 local / PostgreSQL deployment)
 ```
 
-On AWS (planned, not deployed): CloudFront with a reviewer login in front of one EC2 instance running Docker Compose (Next.js, Spring Boot, PostgreSQL on an encrypted EBS volume). See [the architecture diagram](docs/aws-architecture.svg) and the AWS section of [DECISIONS.md](DECISIONS.md).
+On AWS: CloudFront with a reviewer login in front of one EC2 instance running Docker Compose (Next.js, Spring Boot, PostgreSQL on an encrypted EBS volume). See [the architecture diagram](docs/aws-architecture.svg) and the AWS section of [DECISIONS.md](DECISIONS.md).
 
 Java owns all inventory and financial results. AI will propose actions and explain Java tool results. A chat outage must not disable manual simulation; incomplete operational-rule extraction blocks final approval.
 
@@ -106,6 +108,4 @@ Java owns all inventory and financial results. AI will propose actions and expla
 
 [DECISIONS.md](DECISIONS.md) documents event ordering, financial accounting, missing-feed handling, immutable snapshots, AI boundaries, approval integrity and deployment trade-offs. [BUILD_PLAN.md](docs/BUILD_PLAN.md) distinguishes completed checkpoints from outstanding work.
 
-The baseline currently reflects structured-file policies only. It is not approval-ready until the message-derived constraints and billing revisions are integrated. There is no final ledger or authentication yet; keep this preview local. There is no carrier integration: even the eventual approval action saves instructions rather than dispatching shipments.
-
-Live AWS frontend: **not deployed**. Live AWS backend: **not deployed**.
+The baseline currently reflects structured-file policies only. It is not approval-ready until the message-derived constraints and billing revisions are integrated. CloudFront authenticates reviewers. Final approval remains disabled until binding rules can be verified and recorded in the ledger. There is no carrier integration: even the eventual approval action saves instructions rather than dispatching shipments.

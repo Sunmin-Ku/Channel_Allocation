@@ -4,14 +4,14 @@ This is the single plan for the remaining work. **Why** each choice was made liv
 
 **Saturday, Dec 12** — build and release　|　**Sunday, Dec 13** — independent review
 
-| ✓ Verified locally | ▶ Next | ○ Ahead |
+| Verified through CloudFront | Next | Remaining |
 |---|---|---|
-| Starter data import | 0 · Commit + push, CI green | 2 · Rules Java can enforce |
-| Eight-week simulation | 1 · Spring Boot 4 + Claude foundation | 3 · Server drafts + approval ledger |
-| Portfolio and SKU workspace (baseline) | 5 · AWS (in parallel after step 0) | 4 · Copilot |
-| 15 Java + 2 browser tests | | 6 · Docs + reviewer walkthrough |
+| Portfolio and eight-week simulation | Extract and validate operational rules | Apply carrier and billing rules |
+| Versioned server drafts and restart persistence | Revalidate against a complete rule set | Approval ledger and sign-off |
+| Cited Sonnet 5.5 message review at high effort | Connect simulation and rule tools to chat | Stream recommendations |
+| CI, ECR, EC2, encrypted EBS, reviewer authentication | Exercise backup recovery | Independent reviewer walkthrough |
 
-**Current checkpoint**　Foundation and handoff pushed to GitHub. The first Verify workflow passed on `87a0b48`. Reviewer access and live deployment still need verification.
+**Current checkpoint** — First end-to-end release `b43afa2` is live. GitHub Actions passed the Java, frontend, three PostgreSQL-backed browser scenarios and image-publishing gates. Live smoke tests and outstanding checks are in [VERIFICATION.md](VERIFICATION.md).
 
 ## Build order
 

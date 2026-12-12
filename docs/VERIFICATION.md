@@ -31,20 +31,24 @@ Snapshot `f32fdace46c146f8759db7c7e12cdeb5f6936aabf4e28891e34e5dbf47d14689`, eng
 
 2,920 unfilled units; 99.1424% aggregate fill rate; 12 of 40 DC-weeks have a stockout; 8 of 40 have overflow. These are computed from the supplied structured files under the documented DC-level SLA assumption. They are not final policy-complete results: operational-message rules and billing revisions have not yet been applied.
 
-## Not yet verified or implemented
-
-- Live LLM extraction, supersession resolution, carrier/finance constraints, physical-capacity interpretation and cited chat tools.
-- Server-side draft persistence, final approval/idempotency ledger, reviewer authorization.
-- PostgreSQL container integration and AWS deployment, restart recovery on AWS, public URLs.
-- GitHub-hosted CI: pending the first push. Remote and repository-local author are configured; the initial remote advertised no refs.
-- Credential location checked locally: `.agents/skills/apikey.env`, variable `API_KEY`. `git check-ignore -v` confirms the `.agents/` rule excludes it; no credential value was printed. It is an Anthropic Claude API key; the app will read it as `ANTHROPIC_API_KEY` after build step 1.
-- Spring Boot 4 / Spring AI 2.x upgrade and a live `claude-sonnet-5-5` call (build step 1).
-- Typed rule enforcement, dock/pallet/zero-grace checks and the "Add ops message" flow (build step 2).
-- CloudFront login and secret origin header, origin refusal of direct requests, streamed chat within timeouts, and one snapshot restore test (build step 5).
-
-Dockerfiles and Compose are setup artifacts, not evidence of a successful cloud deployment.
-
 ## Boot 4 and first live message review
 
 All 15 existing Java tests passed on Spring Boot 4.0.10 and Spring AI 2.0.3. A separate opt-in test retrieved a synthetic message from a test database, called Sonnet 5.5 at high effort, parsed schema-constrained output and verified its quotation against the source. Full-dataset extraction and enforcement remain pending.
 Both Playwright browser scenarios passed locally against the upgraded API and production frontend build.
+
+## First AWS reviewer release
+
+Deployed source `b43afa2` through a passing [GitHub Actions run](https://github.com/Sunmin-Ku/Channel_Allocation/actions/runs/49031685197). EC2 pulled immutable ECR tags. Java, PostgreSQL and Next.js run on one t3.medium in us-east-1. The separate 12 GiB data volume is encrypted and retained on termination.
+
+| Check | Observed result |
+|---|---|
+| Reviewer entry | CloudFront returned 401 on both the anonymous page and anonymous portfolio request. The authenticated page returned 200 and the API listed 120 products. |
+| Origin access | A direct connection from outside AWS to EC2 port 80 timed out. On the host, Next.js and the Java API each returned 403 without the origin secret. |
+| Planner path | A live browser added and simulated a 20-unit AP-RF01 expedited transfer from West to Northeast in W34. The API reported $10,000 projected W34–W41 savings under the current structured-file rules. |
+| Persistence | A browser saved and reopened a draft. A separate saved 20-unit draft reopened with the original actions after the database, API and frontend containers restarted. CI also verified that a stale second browser cannot overwrite a newer version. |
+| AI | A real browser requested a review of MSG-168 through CloudFront and displayed the source citation returned by Sonnet 5.5 at high effort. The API validates the quoted excerpt against the stored message. |
+| Startup | During the first launch the page served before Java had finished importing data. Compose now gates frontend startup on Java’s health endpoint. |
+
+### Outstanding
+
+Full operational extraction and supersession, binding rules in the simulation, physical-capacity and promotion guardrails, sign-off and idempotent approval, tool-grounded streaming copilot, snapshot restore and independent reviewer walkthrough remain open. The deployed path verifies message review and draft persistence. Projected savings can change when message-derived rules are applied.
