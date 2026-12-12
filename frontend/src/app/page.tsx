@@ -13,6 +13,7 @@ type Po = { id: string; sku: string; dc: string; week: number; units: number; st
 type History = { week: string; region_dc: string; sell_in_units: string; sell_out_units: string; edi_feed_status: string };
 type Detail = { sku: Sku; balances: Balance[]; purchaseOrders: Po[]; history: History[]; historySummary: { dc: string; validSellOutWeeks: number; averageSellOut: number | null; recentSixWeekAverageSellOut: number | null; recentValidWeeks: number }[] };
 type Action = { type: "TRANSFER" | "PULL_FORWARD" | "DEFER"; sku?: string; fromDc?: string; toDc?: string; mode?: string; week?: number; units: number; poId?: string };
+type ServerDraft = { id: string; snapshotId: string; version: number; actions: Action[] };
 type Comparison = { draftVersion: number; snapshotId: string; planned: Summary; netSavings: number; balances: Balance[] };
 type ApiError = { message?: string; requestId?: string; violations?: { message: string }[] };
 const money = (value: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
@@ -51,6 +52,9 @@ export default function Workbench() {
   const [units, setUnits] = useState(20);
   const [poId, setPoId] = useState("");
   const [storageNotice, setStorageNotice] = useState("");
+  const [serverDraft, setServerDraft] = useState<ServerDraft | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [draftLoadFailed, setDraftLoadFailed] = useState(false);
   const version = useRef(0);
   const bootstrapped = useRef(false);
 
@@ -60,6 +64,22 @@ export default function Workbench() {
       const p = await getJson<Portfolio>("/api/portfolio"); setPortfolio(p);
       if (!bootstrapped.current) {
         bootstrapped.current = true;
+        const draftId = new URLSearchParams(window.location.search).get("draft");
+        if (draftId) {
+          try {
+            const saved = await getJson<ServerDraft>(`/api/drafts/${encodeURIComponent(draftId)}`);
+            if (saved.snapshotId !== p.snapshotId) throw new Error("The saved draft uses an older snapshot.");
+            setServerDraft(saved);
+            setActions(saved.actions);
+            version.current++;
+            setStatus("stale");
+            setStorageNotice(`Opened server draft · version ${saved.version}.`);
+          } catch (e) {
+            setError((e as Error).message);
+            setDraftLoadFailed(true);
+          }
+          return;
+        }
         try {
           const saved = localStorage.getItem("allocation-draft-v1");
           if (saved) {
@@ -104,6 +124,30 @@ export default function Workbench() {
       updateDraft([...actions, { type: formType, units, poId }]);
     }
   }
+  async function saveServerDraft() {
+    if (!portfolio || saving || draftLoadFailed) return;
+    setSaving(true);
+    const submitted = version.current;
+    try {
+      const id = serverDraft?.id ?? crypto.randomUUID();
+      const saved = await getJson<ServerDraft>(`/api/drafts/${id}`, {
+        method: "PUT",
+        body: JSON.stringify({ snapshotId: portfolio.snapshotId, expectedVersion: serverDraft?.version ?? 0, actions }),
+      });
+      setServerDraft(saved);
+      const link = new URL(window.location.href);
+      link.searchParams.set("draft", saved.id);
+      window.history.replaceState(null, "", link);
+      setStorageNotice(version.current === submitted
+        ? `Saved version ${saved.version}. Reopen this URL to review it.`
+        : `Saved version ${saved.version}. Your latest edits are still local.`);
+      setError("");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
   function exportDraft() {
     const blob = new Blob([JSON.stringify({ snapshotId: portfolio?.snapshotId, actions }, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "allocation-draft.json"; a.click(); URL.revokeObjectURL(url);
@@ -144,7 +188,7 @@ export default function Workbench() {
         <section className="detail-grid" id="item"><div className="panel item-panel"><div className="section-heading"><div><div className="eyebrow">PRODUCT WORKSPACE</div><h2>{detail?.sku.name || selected}</h2><p>{selected} · {detail?.sku.lifecycle || "Loading"}</p></div><span className="status-pill">{comparison ? "Proposed balances" : "Baseline balances"}</span></div>{detailError && <p className="error" role="alert">{detailError}</p>}<div className="dc-tabs" aria-label="Distribution center">{portfolio.dcs.map(d => <button key={d} onClick={() => setDc(d)} aria-pressed={dc === d}>{d}</button>)}</div><div className="table-scroll"><table className="waterfall"><caption>Eight-week inventory roll-forward · {dc}</caption><thead><tr><th>Week</th><th>Opening</th><th>Factory in</th><th>Transfer in / out</th><th>Demand</th><th>Short</th><th>Ending</th><th>WOS</th></tr></thead><tbody>{rows.map(r => <tr key={r.week}><th>W{r.week}{[35,36,39,40].includes(r.week) && <small>Promo</small>}</th><td>{r.opening}</td><td>{r.factoryReceipts}</td><td>{r.transferIn} / {r.transferOut}</td><td>{r.demand}</td><td className={r.shortUnits ? "negative" : ""}>{r.shortUnits}</td><td>{r.ending}</td><td>{r.wos === null ? r.ending > 0 ? "Unbounded" : "—" : r.wos.toFixed(1)}</td></tr>)}</tbody></table></div><div className="item-notes">Same-week receipts can satisfy retail demand, but cannot fund another outbound transfer. WOS uses this product/DC’s eight-week average demand.</div>
           <details><summary>104-week retailer history · {dc}</summary><div className="history-summary"><span>Valid POS weeks <strong>{historyStats?.validSellOutWeeks ?? "—"} / 104</strong></span><span>Average sell-out <strong>{historyStats?.averageSellOut?.toFixed(1) ?? "No valid feeds"}</strong></span><span>Recent six weeks <strong>{historyStats?.recentSixWeekAverageSellOut?.toFixed(1) ?? "No valid feeds"}</strong><small>{historyStats?.recentValidWeeks} valid observations</small></span></div><HistoryChart rows={history}/><div className="table-scroll history-table"><table><thead><tr><th>Week</th><th>Sell-in</th><th>Consumer sell-out</th><th>EDI status</th></tr></thead><tbody>{history.map(h => <tr key={h.week}><td>{h.week}</td><td>{h.sell_in_units}</td><td>{h.edi_feed_status === "MISSING_FEED" ? "Missing · excluded" : h.sell_out_units}</td><td>{h.edi_feed_status}</td></tr>)}</tbody></table></div></details>
           <details><summary>Open factory PO lines · {detail?.purchaseOrders.length || 0}</summary><div className="table-scroll history-table"><table><thead><tr><th>PO / DC</th><th>Arrival</th><th>Units</th><th>Status</th><th>Pull / defer</th></tr></thead><tbody>{detail?.purchaseOrders.map(p => <tr key={p.id}><td>{p.id}<small>{p.dc}</small></td><td>W{p.week}</td><td>{p.units}</td><td>{p.status}</td><td>{p.canPull ? "Allowed" : "Locked"} / {p.canDefer ? "Allowed" : "Locked"}</td></tr>)}</tbody></table></div></details>
-        </div><aside className="panel draft-panel" id="draft"><div className="section-heading"><h2>Draft actions</h2><span>{actions.length} actions</span></div><form onSubmit={addAction}><label>Action<select value={formType} onChange={e => setFormType(e.target.value as Action["type"])}><option value="TRANSFER">Transfer inventory</option><option value="PULL_FORWARD">Pull factory PO one week earlier</option><option value="DEFER">Defer factory PO beyond W41</option></select></label><p className="muted">Product: <strong>{selected}</strong></p>{formType === "TRANSFER" ? <><div className="form-pair"><label>From<select value={from} onChange={e => setFrom(e.target.value)}>{portfolio.dcs.map(d => <option key={d}>{d}</option>)}</select></label><label>To<select value={to} onChange={e => setTo(e.target.value)}>{portfolio.dcs.map(d => <option key={d}>{d}</option>)}</select></label></div><div className="form-pair"><label>Ship week<select value={week} onChange={e => setWeek(Number(e.target.value))}>{Array.from({length:8},(_,i)=>i+34).map(w => <option value={w} key={w}>W{w}</option>)}</select></label><label>Mode<select value={mode} onChange={e => setMode(e.target.value)}><option value="Standard_LTL">Standard</option><option value="Expedited_Team">Expedited</option></select></label></div></> : <label>Factory PO line<select value={poId} onChange={e => setPoId(e.target.value)} required><option value="">Select a PO</option>{detail?.purchaseOrders.map(p => <option key={p.id} value={p.id}>{p.id} · {p.dc} · W{p.week} · {p.units} units</option>)}</select></label>}<label>Quantity<input type="number" min="1" max="1000000" step="1" value={units} onChange={e => setUnits(Number(e.target.value))} required/></label><button className="secondary full-width" type="submit">Add to draft</button></form><p className="draft-status">Standard arrives next week; expedited arrives in the ship week.</p>{error && <div className="error draft-error" role="alert">{error}</div>}<ol className="actions">{actions.map((a,i) => <li key={i}><div><strong>{a.type === "TRANSFER" ? `${a.units} units · ${a.sku}` : `${a.type === "DEFER" ? "Defer" : "Pull"} ${a.units} units`}</strong><small>{a.type === "TRANSFER" ? `${a.fromDc} → ${a.toDc} · W${a.week}` : a.poId}</small><small>{a.mode?.replaceAll("_"," ")}</small></div><button onClick={() => updateDraft(actions.filter((_,j)=>i!==j))} aria-label={`Remove action ${i+1}`}>Remove</button></li>)}</ol>{!actions.length && <p className="draft-empty">No adjustments yet. Add a transfer or PO change to explore its impact.</p>}<button className="primary full-width" disabled={status === "calculating"} onClick={simulate}>{status === "calculating" ? "Simulating eight weeks…" : "Simulate eight-week impact"}</button><p className="draft-status" role="status">{status === "current" ? "Current Java result · operational validation pending" : status === "stale" ? "Draft changed. Recalculate before reviewing costs." : "Approval requires a verified operational rule set."}</p><button className="full-width" disabled title="Operational extraction and approval ledger are not complete">Approve plan · unavailable</button><div className="draft-tools"><button onClick={exportDraft}>Export draft</button><button onClick={() => updateDraft([])} disabled={!actions.length}>Clear draft</button></div><small className="muted">{storageNotice || "Draft actions stay on this device. No order has been approved."}</small></aside></section>
+        </div><aside className="panel draft-panel" id="draft"><div className="section-heading"><h2>Draft actions</h2><span>{actions.length} actions</span></div><form onSubmit={addAction}><label>Action<select value={formType} onChange={e => setFormType(e.target.value as Action["type"])}><option value="TRANSFER">Transfer inventory</option><option value="PULL_FORWARD">Pull factory PO one week earlier</option><option value="DEFER">Defer factory PO beyond W41</option></select></label><p className="muted">Product: <strong>{selected}</strong></p>{formType === "TRANSFER" ? <><div className="form-pair"><label>From<select value={from} onChange={e => setFrom(e.target.value)}>{portfolio.dcs.map(d => <option key={d}>{d}</option>)}</select></label><label>To<select value={to} onChange={e => setTo(e.target.value)}>{portfolio.dcs.map(d => <option key={d}>{d}</option>)}</select></label></div><div className="form-pair"><label>Ship week<select value={week} onChange={e => setWeek(Number(e.target.value))}>{Array.from({length:8},(_,i)=>i+34).map(w => <option value={w} key={w}>W{w}</option>)}</select></label><label>Mode<select value={mode} onChange={e => setMode(e.target.value)}><option value="Standard_LTL">Standard</option><option value="Expedited_Team">Expedited</option></select></label></div></> : <label>Factory PO line<select value={poId} onChange={e => setPoId(e.target.value)} required><option value="">Select a PO</option>{detail?.purchaseOrders.map(p => <option key={p.id} value={p.id}>{p.id} · {p.dc} · W{p.week} · {p.units} units</option>)}</select></label>}<label>Quantity<input type="number" min="1" max="1000000" step="1" value={units} onChange={e => setUnits(Number(e.target.value))} required/></label><button className="secondary full-width" type="submit">Add to draft</button></form><p className="draft-status">Standard arrives next week; expedited arrives in the ship week.</p>{error && <div className="error draft-error" role="alert">{error}</div>}<ol className="actions">{actions.map((a,i) => <li key={i}><div><strong>{a.type === "TRANSFER" ? `${a.units} units · ${a.sku}` : `${a.type === "DEFER" ? "Defer" : "Pull"} ${a.units} units`}</strong><small>{a.type === "TRANSFER" ? `${a.fromDc} → ${a.toDc} · W${a.week}` : a.poId}</small><small>{a.mode?.replaceAll("_"," ")}</small></div><button onClick={() => updateDraft(actions.filter((_,j)=>i!==j))} aria-label={`Remove action ${i+1}`}>Remove</button></li>)}</ol>{!actions.length && <p className="draft-empty">No adjustments yet. Add a transfer or PO change to explore its impact.</p>}<button className="primary full-width" disabled={status === "calculating"} onClick={simulate}>{status === "calculating" ? "Simulating eight weeks…" : "Simulate eight-week impact"}</button><p className="draft-status" role="status">{status === "current" ? "Current Java result · operational validation pending" : status === "stale" ? "Draft changed. Recalculate before reviewing costs." : "Approval requires a verified operational rule set."}</p><button className="full-width" disabled title="Operational extraction and approval ledger are not complete">Approve plan · unavailable</button><div className="draft-tools"><button onClick={saveServerDraft} disabled={saving || draftLoadFailed}>{saving ? "Saving…" : "Save server draft"}</button><button onClick={exportDraft}>Export draft</button><button onClick={() => updateDraft([])} disabled={!actions.length}>Clear draft</button></div><small className="muted">{storageNotice || "Draft actions stay on this device. No order has been approved."}</small></aside></section>
         <footer><span>Snapshot <code>{portfolio.snapshotId.slice(0,12)}</code> · engine {portfolio.engineVersion}</span><details><summary>Source manifest</summary>{Object.entries(portfolio.sourceCounts).map(([file,n])=><div key={file}><code>{file}</code> — {count(n)} records</div>)}</details></footer>
       </>}
     </main></div>

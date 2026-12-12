@@ -36,3 +36,23 @@ test("filters, history and mobile layout remain usable", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1050 });
   await page.screenshot({ path: "test-results/desktop.png", fullPage: true });
 });
+
+test("a saved server draft reopens in a fresh browser context", async ({ page, browser }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Add to draft" }).click();
+  await page.getByRole("button", { name: "Save server draft" }).click();
+  await expect(page).toHaveURL(/draft=[\w-]+/);
+  const second = await browser.newContext();
+  try {
+    const reopened = await second.newPage();
+    await reopened.goto(page.url());
+    await expect(reopened.getByText("Opened server draft · version 1.")).toBeVisible();
+    await expect(reopened.getByRole("button", { name: "Remove action 1" })).toBeVisible();
+    await page.getByRole("button", { name: "Save server draft" }).click();
+    await expect(page.getByText(/Saved version 2/)).toBeVisible();
+    await reopened.getByRole("button", { name: "Save server draft" }).click();
+    await expect(reopened.getByRole("alert")).toContainText("A newer version is saved");
+  } finally {
+    await second.close();
+  }
+});
