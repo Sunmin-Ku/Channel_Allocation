@@ -10,6 +10,6 @@ export function proxy(request: NextRequest) {
     return new NextResponse("Forbidden", { status: 403 });
   }
   const headers = new Headers(request.headers);
-  headers.delete("x-workbench-origin");
+  if (!request.nextUrl.pathname.startsWith("/api/")) headers.delete("x-workbench-origin");
   return NextResponse.next({ request: { headers } });
 }
