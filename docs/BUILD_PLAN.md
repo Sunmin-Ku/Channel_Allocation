@@ -11,7 +11,7 @@ This is the single plan for the remaining work. **Why** each choice was made liv
 | Portfolio and SKU workspace (baseline) | 5 · AWS (in parallel after step 0) | 4 · Copilot |
 | 15 Java + 2 browser tests | | 6 · Docs + reviewer walkthrough |
 
-**Current checkpoint**　Local workbench committed at `2412ad9`. Nothing pushed to GitHub yet. Live AWS release not started.
+**Current checkpoint**　Foundation and handoff pushed to GitHub. The first Verify workflow passed on `87a0b48`. Reviewer access and live deployment still need verification.
 
 ## Build order
 
@@ -28,7 +28,7 @@ flowchart LR
     S5 --> S6
 ```
 
-Steps 2 and 3 are the critical path. Step 5 is the only large piece that can run on its own once step 0 is done.
+First connect one browser action to Java, a stored message and a live model. Deploy that path early, then deepen rules, drafts and approvals. Steps 2 and 3 are the critical path. Step 5 is the only large piece that can run on its own once step 0 is done.
 
 ## Steps
 

@@ -1,6 +1,6 @@
 package com.channelallocation.ingestion;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.channelallocation.simulation.SimulationEngine;
 import org.junit.jupiter.api.Test;
 import java.nio.file.Path;

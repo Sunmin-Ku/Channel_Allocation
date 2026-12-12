@@ -43,3 +43,8 @@ Snapshot `f32fdace46c146f8759db7c7e12cdeb5f6936aabf4e28891e34e5dbf47d14689`, eng
 - CloudFront login and secret origin header, origin refusal of direct requests, streamed chat within timeouts, and one snapshot restore test (build step 5).
 
 Dockerfiles and Compose are setup artifacts, not evidence of a successful cloud deployment.
+
+## Boot 4 and first live message review
+
+All 15 existing Java tests passed on Spring Boot 4.0.10 and Spring AI 2.0.3. A separate opt-in test retrieved a synthetic message from a test database, called Sonnet 5.5 at high effort, parsed schema-constrained output and verified its quotation against the source. Full-dataset extraction and enforcement remain pending.
+Both Playwright browser scenarios passed locally against the upgraded API and production frontend build.

@@ -1,5 +1,6 @@
 "use client";
 
+import { MessageReview } from "./MessageReview";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 type Costs = { lostMargin: number; compliance: number; freight: number; poFees: number; holding: number; overflow: number };
@@ -115,7 +116,7 @@ export default function Workbench() {
 
   return <div className="shell"><a className="skip-link" href="#main-content">Skip to workbench</a>
     <aside className="sidebar"><div className="wordmark">CA<span>CHANNEL ALLOCATION</span></div><div className="nav-label">PLANNING WORKSPACE</div><a className="nav-active" href="#portfolio">Portfolio & scenarios</a><a href="#item">Product detail</a><a href="#draft">Draft actions <span>{actions.length}</span></a><div className="sidebar-foot"><span className="cycle-dot"/> W34 planning snapshot<br/><small>8 weeks · 5 distribution centers</small><p>Java calculations<br/>Original source data</p></div></aside>
-    <div className="workspace"><header className="topbar"><div>Operations <span>/</span> Allocation workbench</div><button onClick={() => setAssistant(!assistant)} aria-expanded={assistant}>Open assistant <span className="muted">· unavailable</span></button></header>
+    <div className="workspace"><header className="topbar"><div>Operations <span>/</span> Allocation workbench</div><button onClick={() => setAssistant(!assistant)} aria-expanded={assistant}>Open assistant</button></header>
     <main id="main-content">
       <div className="page-heading"><div><div className="eyebrow">PLANNING HORIZON · W34—W41</div><h1>Inventory, in the right place.</h1><p>Find regional exceptions. Compare a draft against doing nothing.</p></div><span className="status-pill">Development preview</span></div>
       {error && !portfolio && <div className="error" role="alert">{error} {!portfolio && <button onClick={load}>Retry connection</button>}</div>}
@@ -147,7 +148,7 @@ export default function Workbench() {
         <footer><span>Snapshot <code>{portfolio.snapshotId.slice(0,12)}</code> · engine {portfolio.engineVersion}</span><details><summary>Source manifest</summary>{Object.entries(portfolio.sourceCounts).map(([file,n])=><div key={file}><code>{file}</code> — {count(n)} records</div>)}</details></footer>
       </>}
     </main></div>
-    {assistant && <aside className="assistant" aria-label="Executive copilot"><div className="section-heading"><h2>Executive copilot</h2><button onClick={()=>setAssistant(false)}>Close</button></div><span className="status-pill">Not connected</span><h3>Planning stays available.</h3><p>Live AI extraction and tool calling are the next integration milestone. No canned recommendations are presented as AI output.</p><p>You can inspect real inventory, build draft actions and run Java simulations now. Approval remains blocked until operational rules are verified.</p><button onClick={()=>{setAssistant(false);document.getElementById("draft")?.scrollIntoView({behavior:"smooth"});}}>Continue with manual planning</button></aside>}
+    {assistant && <aside className="assistant" aria-label="Executive copilot"><div className="section-heading"><h2>Executive copilot</h2><button onClick={()=>setAssistant(false)}>Close</button></div><MessageReview /><p>Planning stays available.</p><button onClick={()=>{setAssistant(false);document.getElementById("draft")?.scrollIntoView({behavior:"smooth"});}}>Continue with manual planning</button></aside>}
   </div>;
 }
 function HistoryChart({ rows }: { rows: History[] }) {

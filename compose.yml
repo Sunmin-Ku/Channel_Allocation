@@ -21,7 +21,8 @@ services:
       DATABASE_URL: jdbc:postgresql://db:5432/allocation
       DATABASE_USER: ${DATABASE_USER:-workbench}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
-      AI_CHAT_MODEL: none
+      AI_CHAT_MODEL: ${AI_CHAT_MODEL:-none}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     depends_on:
       db:
         condition: service_healthy

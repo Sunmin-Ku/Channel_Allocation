@@ -1,7 +1,7 @@
 package com.channelallocation.ingestion;
 
 import com.channelallocation.domain.Model.Snapshot;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;

@@ -76,10 +76,10 @@ Compose publishes only the frontend, on localhost by default (`FRONTEND_BIND`/`F
 | `PORT` / `SERVER_ADDRESS` | Java listener | `8080` / `127.0.0.1` |
 | `BACKEND_URL` | Next.js server-side API proxy destination | `http://127.0.0.1:8080` |
 | `FRONTEND_BIND` / `FRONTEND_PORT` | Host address and port Compose publishes the frontend on | `127.0.0.1` / `3000` locally; `0.0.0.0` / `80` on EC2 behind CloudFront |
-| `AI_CHAT_MODEL` | Spring AI chat provider activation | `none` while orchestration is pending |
-| `OPENAI_API_KEY` / `OPENAI_MODEL` | Current placeholder provider settings in code | No key |
+| `AI_CHAT_MODEL` | Spring AI chat provider activation | `none` locally, `anthropic` for live reviews |
+| `ANTHROPIC_API_KEY` | Server-side credential for live message review | No key |
 
-**Planned in build step 1** ([build direction](docs/BUILD_PLAN.md)): the backend moves to Spring Boot 4 and Spring AI 2.x with the Anthropic provider. `OPENAI_*` is replaced by `ANTHROPIC_API_KEY` (from SSM Parameter Store on AWS); the model is `claude-sonnet-5-5` at effort `high`, with no temperature setting. See the AI section of [DECISIONS.md](DECISIONS.md).
+The backend uses Spring Boot 4 and Spring AI 2.x. Open the assistant and select an imported message row to request a cited summary from `claude-sonnet-5-5` at high effort. The backend checks the quoted text against the source. Message review does not activate operational rules or approve plans.
 
 `.env` is read by Docker Compose, not automatically sourced by the shell scripts. For non-Docker execution, set variables in the process environment through your preferred secure mechanism. Never commit credentials or put provider keys in browser-visible variables. The AI module is not operational merely because a key is set.
 
