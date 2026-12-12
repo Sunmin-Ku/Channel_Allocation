@@ -1,0 +1,121 @@
+sku,name,category,series_tier,lifecycle_status,factory_plant,unit_weight_lbs,pallet_qty,wholesale_price_usd,landed_cost_usd,unit_margin_usd,weekly_holding_cost_per_unit_usd,overflow_surcharge_per_unit_usd
+AP-RF01,French-Door Fridge Pre-01,Refrigeration,Premium,Active,Plant-A (Monterrey),245,2,1650,1180,470,8,6
+AP-RF02,Counter-Depth Fridge Pre-02,Refrigeration,Premium,Active,Plant-A (Monterrey),250,2,1480,1060,420,7,6
+AP-RF03,Side-by-Side Fridge Pre-03,Refrigeration,Premium,Active,Plant-A (Monterrey),255,2,1320,960,360,6,6
+AP-RF04,4-Door Flex Fridge Pre-04,Refrigeration,Premium,Active,Plant-A (Monterrey),240,2,1560,1117,443,6,6
+AP-RF05,Top-Freezer Fridge Pre-05,Refrigeration,Premium,Active,Plant-A (Monterrey),245,2,1530,1096,434,6,6
+AP-RF06,French-Door Fridge Mai-06,Refrigeration,Mainstream,Active,Plant-A (Monterrey),250,2,1610,1152,458,6,6
+AP-RF07,Counter-Depth Fridge Mai-07,Refrigeration,Mainstream,Active,Plant-A (Monterrey),255,2,1580,1131,449,6,6
+AP-RF08,Side-by-Side Fridge Mai-08,Refrigeration,Mainstream,Active,Plant-A (Monterrey),240,2,1550,1110,440,6,6
+AP-RF09,4-Door Flex Fridge Mai-09,Refrigeration,Mainstream,Active,Plant-A (Monterrey),245,2,1520,1089,431,6,6
+AP-RF10,Top-Freezer Fridge Mai-10,Refrigeration,Mainstream,Active,Plant-A (Monterrey),250,2,1490,1068,422,6,6
+AP-RF11,French-Door Fridge Mai-11,Refrigeration,Mainstream,Active,Plant-A (Monterrey),255,2,1570,1124,446,6,6
+AP-RF12,Counter-Depth Fridge Mai-12,Refrigeration,Mainstream,Active,Plant-A (Monterrey),240,2,1540,1103,437,6,6
+AP-RF13,Side-by-Side Fridge Mai-13,Refrigeration,Mainstream,Active,Plant-A (Monterrey),245,2,1510,1082,428,6,6
+AP-RF14,4-Door Flex Fridge Mai-14,Refrigeration,Mainstream,Active,Plant-A (Monterrey),250,2,1480,1061,419,6,6
+AP-RF15,Top-Freezer Fridge Val-15,Refrigeration,Value,Active,Plant-A (Monterrey),255,2,1450,1040,410,6,6
+AP-RF16,French-Door Fridge Val-16,Refrigeration,Value,Active,Plant-A (Monterrey),240,2,1530,1096,434,6,6
+AP-RF17,Counter-Depth Fridge Val-17,Refrigeration,Value,Active,Plant-A (Monterrey),245,2,1500,1075,425,6,6
+AP-RF18,Side-by-Side Fridge Val-18,Refrigeration,Value,Phase-Out,Plant-A (Monterrey),250,2,1470,1054,416,6,6
+AP-RF19,4-Door Flex Fridge Val-19,Refrigeration,Value,Phase-Out,Plant-A (Monterrey),255,2,1440,1033,407,6,6
+AP-RF20,Top-Freezer Fridge Val-20,Refrigeration,Value,EOL,Plant-A (Monterrey),240,2,1410,1012,398,6,6
+AP-LA01,Front-Load Washer Pre-01,Laundry,Premium,Active,Plant-B (Clarksville),190,4,860,600,260,5,6
+AP-LA02,Top-Load Washer Pre-02,Laundry,Premium,Active,Plant-B (Clarksville),195,4,780,550,230,5,6
+AP-LA03,Heat-Pump Dryer Pre-03,Laundry,Premium,Active,Plant-B (Clarksville),200,4,690,490,200,4,6
+AP-LA04,Electric Dryer Pre-04,Laundry,Premium,Active,Plant-B (Clarksville),185,4,770,537,233,4,6
+AP-LA05,Gas Dryer Pre-05,Laundry,Premium,Active,Plant-B (Clarksville),190,4,740,516,224,4,6
+AP-LA06,Front-Load Washer Mai-06,Laundry,Mainstream,Active,Plant-B (Clarksville),195,4,820,572,248,4,6
+AP-LA07,Top-Load Washer Mai-07,Laundry,Mainstream,Active,Plant-B (Clarksville),200,4,790,551,239,4,6
+AP-LA08,Heat-Pump Dryer Mai-08,Laundry,Mainstream,Active,Plant-B (Clarksville),185,4,760,530,230,4,6
+AP-LA09,Electric Dryer Mai-09,Laundry,Mainstream,Active,Plant-B (Clarksville),190,4,730,509,221,4,6
+AP-LA10,Gas Dryer Mai-10,Laundry,Mainstream,Active,Plant-B (Clarksville),195,4,700,488,212,4,6
+AP-LA11,Front-Load Washer Mai-11,Laundry,Mainstream,Active,Plant-B (Clarksville),200,4,780,544,236,4,6
+AP-LA12,Top-Load Washer Mai-12,Laundry,Mainstream,Active,Plant-B (Clarksville),185,4,750,523,227,4,6
+AP-LA13,Heat-Pump Dryer Mai-13,Laundry,Mainstream,Active,Plant-B (Clarksville),190,4,720,502,218,4,6
+AP-LA14,Electric Dryer Mai-14,Laundry,Mainstream,Active,Plant-B (Clarksville),195,4,690,481,209,4,6
+AP-LA15,Gas Dryer Val-15,Laundry,Value,Active,Plant-B (Clarksville),200,4,660,460,200,4,6
+AP-LA16,Front-Load Washer Val-16,Laundry,Value,Active,Plant-B (Clarksville),185,4,740,516,224,4,6
+AP-LA17,Top-Load Washer Val-17,Laundry,Value,Active,Plant-B (Clarksville),190,4,710,495,215,4,6
+AP-LA18,Heat-Pump Dryer Val-18,Laundry,Value,Phase-Out,Plant-B (Clarksville),195,4,680,474,206,4,6
+AP-LA19,Electric Dryer Val-19,Laundry,Value,Phase-Out,Plant-B (Clarksville),200,4,650,453,197,4,6
+AP-LA20,Gas Dryer Val-20,Laundry,Value,EOL,Plant-B (Clarksville),185,4,620,432,188,4,6
+AP-DW01,3rd-Rack Dishwasher Pre-01,Dishwashers,Premium,Active,Plant-C (Louisville),115,6,740,510,230,4,6
+AP-DW02,Quiet-Wash Dishwasher Pre-02,Dishwashers,Premium,Active,Plant-C (Louisville),120,6,660,460,200,4,6
+AP-DW03,Stainless Tub Dishwasher Pre-03,Dishwashers,Premium,Active,Plant-C (Louisville),125,6,660,458,202,4,6
+AP-DW04,Panel-Ready Dishwasher Pre-04,Dishwashers,Premium,Active,Plant-C (Louisville),110,6,630,437,193,4,6
+AP-DW05,Compact Dishwasher Pre-05,Dishwashers,Premium,Active,Plant-C (Louisville),115,6,600,416,184,4,6
+AP-DW06,3rd-Rack Dishwasher Mai-06,Dishwashers,Mainstream,Active,Plant-C (Louisville),120,6,680,472,208,4,6
+AP-DW07,Quiet-Wash Dishwasher Mai-07,Dishwashers,Mainstream,Active,Plant-C (Louisville),125,6,650,451,199,4,6
+AP-DW08,Stainless Tub Dishwasher Mai-08,Dishwashers,Mainstream,Active,Plant-C (Louisville),110,6,620,430,190,4,6
+AP-DW09,Panel-Ready Dishwasher Mai-09,Dishwashers,Mainstream,Active,Plant-C (Louisville),115,6,590,409,181,4,6
+AP-DW10,Compact Dishwasher Mai-10,Dishwashers,Mainstream,Active,Plant-C (Louisville),120,6,560,388,172,4,6
+AP-DW11,3rd-Rack Dishwasher Mai-11,Dishwashers,Mainstream,Active,Plant-C (Louisville),125,6,640,444,196,4,6
+AP-DW12,Quiet-Wash Dishwasher Mai-12,Dishwashers,Mainstream,Active,Plant-C (Louisville),110,6,610,423,187,4,6
+AP-DW13,Stainless Tub Dishwasher Mai-13,Dishwashers,Mainstream,Active,Plant-C (Louisville),115,6,580,402,178,4,6
+AP-DW14,Panel-Ready Dishwasher Mai-14,Dishwashers,Mainstream,Active,Plant-C (Louisville),120,6,550,381,169,4,6
+AP-DW15,Compact Dishwasher Val-15,Dishwashers,Value,Active,Plant-C (Louisville),125,6,520,360,160,4,6
+AP-DW16,3rd-Rack Dishwasher Val-16,Dishwashers,Value,Active,Plant-C (Louisville),110,6,600,416,184,4,6
+AP-DW17,Quiet-Wash Dishwasher Val-17,Dishwashers,Value,Active,Plant-C (Louisville),115,6,570,395,175,4,6
+AP-DW18,Stainless Tub Dishwasher Val-18,Dishwashers,Value,Phase-Out,Plant-C (Louisville),120,6,540,374,166,4,6
+AP-DW19,Panel-Ready Dishwasher Val-19,Dishwashers,Value,Phase-Out,Plant-C (Louisville),125,6,510,353,157,4,6
+AP-DW20,Compact Dishwasher Val-20,Dishwashers,Value,EOL,Plant-C (Louisville),110,6,480,332,148,4,6
+AP-CK01,Induction Range Pre-01,Cooking,Premium,Active,Plant-A (Monterrey),170,4,1420,1010,410,7,6
+AP-CK02,Dual-Fuel Range Pre-02,Cooking,Premium,Active,Plant-A (Monterrey),175,4,1220,880,340,6,6
+AP-CK03,Slide-In Electric Range Pre-03,Cooking,Premium,Active,Plant-A (Monterrey),180,4,1320,938,382,6,6
+AP-CK04,Gas Convection Range Pre-04,Cooking,Premium,Active,Plant-A (Monterrey),165,4,1290,917,373,6,6
+AP-CK05,Wall Oven Pre-05,Cooking,Premium,Active,Plant-A (Monterrey),170,4,1260,896,364,6,6
+AP-CK06,Induction Range Mai-06,Cooking,Mainstream,Active,Plant-A (Monterrey),175,4,1340,952,388,6,6
+AP-CK07,Dual-Fuel Range Mai-07,Cooking,Mainstream,Active,Plant-A (Monterrey),180,4,1310,931,379,6,6
+AP-CK08,Slide-In Electric Range Mai-08,Cooking,Mainstream,Active,Plant-A (Monterrey),165,4,1280,910,370,6,6
+AP-CK09,Gas Convection Range Mai-09,Cooking,Mainstream,Active,Plant-A (Monterrey),170,4,1250,889,361,6,6
+AP-CK10,Wall Oven Mai-10,Cooking,Mainstream,Active,Plant-A (Monterrey),175,4,1220,868,352,6,6
+AP-CK11,Induction Range Mai-11,Cooking,Mainstream,Active,Plant-A (Monterrey),180,4,1300,924,376,6,6
+AP-CK12,Dual-Fuel Range Mai-12,Cooking,Mainstream,Active,Plant-A (Monterrey),165,4,1270,903,367,6,6
+AP-CK13,Slide-In Electric Range Mai-13,Cooking,Mainstream,Active,Plant-A (Monterrey),170,4,1240,882,358,6,6
+AP-CK14,Gas Convection Range Mai-14,Cooking,Mainstream,Active,Plant-A (Monterrey),175,4,1210,861,349,6,6
+AP-CK15,Wall Oven Val-15,Cooking,Value,Active,Plant-A (Monterrey),180,4,1180,840,340,6,6
+AP-CK16,Induction Range Val-16,Cooking,Value,Active,Plant-A (Monterrey),165,4,1260,896,364,6,6
+AP-CK17,Dual-Fuel Range Val-17,Cooking,Value,Active,Plant-A (Monterrey),170,4,1230,875,355,6,6
+AP-CK18,Slide-In Electric Range Val-18,Cooking,Value,Phase-Out,Plant-A (Monterrey),175,4,1200,854,346,6,6
+AP-CK19,Gas Convection Range Val-19,Cooking,Value,Phase-Out,Plant-A (Monterrey),180,4,1170,833,337,6,6
+AP-CK20,Wall Oven Val-20,Cooking,Value,EOL,Plant-A (Monterrey),165,4,1140,812,328,6,6
+AP-FC01,Cordless Stick Vacuum Pre-01,Floor Care,Premium,Active,Plant-D (Hanoi),37,16,480,320,160,3,6
+AP-FC02,Robot Vacuum Mop Pre-02,Floor Care,Premium,Active,Plant-D (Hanoi),42,16,430,289,141,3,6
+AP-FC03,HEPA Upright Vacuum Pre-03,Floor Care,Premium,Active,Plant-D (Hanoi),47,16,400,268,132,3,6
+AP-FC04,Pet Hair Stick Vac Pre-04,Floor Care,Premium,Active,Plant-D (Hanoi),32,16,370,247,123,3,6
+AP-FC05,Wet-Dry Hardfloor Cleaner Pre-05,Floor Care,Premium,Active,Plant-D (Hanoi),37,16,340,226,114,3,6
+AP-FC06,Cordless Stick Vacuum Mai-06,Floor Care,Mainstream,Active,Plant-D (Hanoi),42,16,420,282,138,3,6
+AP-FC07,Robot Vacuum Mop Mai-07,Floor Care,Mainstream,Active,Plant-D (Hanoi),47,16,390,261,129,3,6
+AP-FC08,HEPA Upright Vacuum Mai-08,Floor Care,Mainstream,Active,Plant-D (Hanoi),32,16,360,240,120,3,6
+AP-FC09,Pet Hair Stick Vac Mai-09,Floor Care,Mainstream,Active,Plant-D (Hanoi),37,16,330,219,111,3,6
+AP-FC10,Wet-Dry Hardfloor Cleaner Mai-10,Floor Care,Mainstream,Active,Plant-D (Hanoi),42,16,300,198,102,3,6
+AP-FC11,Cordless Stick Vacuum Mai-11,Floor Care,Mainstream,Active,Plant-D (Hanoi),47,16,380,254,126,3,6
+AP-FC12,Robot Vacuum Mop Mai-12,Floor Care,Mainstream,Active,Plant-D (Hanoi),32,16,350,233,117,3,6
+AP-FC13,HEPA Upright Vacuum Mai-13,Floor Care,Mainstream,Active,Plant-D (Hanoi),37,16,320,212,108,3,6
+AP-FC14,Pet Hair Stick Vac Mai-14,Floor Care,Mainstream,Active,Plant-D (Hanoi),42,16,290,191,99,3,6
+AP-FC15,Wet-Dry Hardfloor Cleaner Val-15,Floor Care,Value,Active,Plant-D (Hanoi),47,16,260,170,90,3,6
+AP-FC16,Cordless Stick Vacuum Val-16,Floor Care,Value,Active,Plant-D (Hanoi),32,16,340,226,114,3,6
+AP-FC17,Robot Vacuum Mop Val-17,Floor Care,Value,Active,Plant-D (Hanoi),37,16,310,205,105,3,6
+AP-FC18,HEPA Upright Vacuum Val-18,Floor Care,Value,Phase-Out,Plant-D (Hanoi),42,16,280,184,96,3,6
+AP-FC19,Pet Hair Stick Vac Val-19,Floor Care,Value,Phase-Out,Plant-D (Hanoi),47,16,250,163,87,3,6
+AP-FC20,Wet-Dry Hardfloor Cleaner Val-20,Floor Care,Value,EOL,Plant-D (Hanoi),32,16,220,142,78,3,6
+AP-AC01,HEPA Air Purifier Pre-01,Air Care,Premium,Active,Plant-D (Hanoi),49,12,560,370,190,4,6
+AP-AC02,Dual-Inverter Dehumidifier Pre-02,Air Care,Premium,Active,Plant-D (Hanoi),54,12,510,339,171,4,6
+AP-AC03,Tower Air Purifier Pre-03,Air Care,Premium,Active,Plant-D (Hanoi),59,12,480,318,162,4,6
+AP-AC04,Whole-Room Humidifier Pre-04,Air Care,Premium,Active,Plant-D (Hanoi),44,12,450,297,153,4,6
+AP-AC05,Smart Portable AC Pre-05,Air Care,Premium,Active,Plant-D (Hanoi),49,12,420,276,144,4,6
+AP-AC06,HEPA Air Purifier Mai-06,Air Care,Mainstream,Active,Plant-D (Hanoi),54,12,500,332,168,4,6
+AP-AC07,Dual-Inverter Dehumidifier Mai-07,Air Care,Mainstream,Active,Plant-D (Hanoi),59,12,470,311,159,4,6
+AP-AC08,Tower Air Purifier Mai-08,Air Care,Mainstream,Active,Plant-D (Hanoi),44,12,440,290,150,4,6
+AP-AC09,Whole-Room Humidifier Mai-09,Air Care,Mainstream,Active,Plant-D (Hanoi),49,12,410,269,141,4,6
+AP-AC10,Smart Portable AC Mai-10,Air Care,Mainstream,Active,Plant-D (Hanoi),54,12,380,248,132,4,6
+AP-AC11,HEPA Air Purifier Mai-11,Air Care,Mainstream,Active,Plant-D (Hanoi),59,12,460,304,156,4,6
+AP-AC12,Dual-Inverter Dehumidifier Mai-12,Air Care,Mainstream,Active,Plant-D (Hanoi),44,12,430,283,147,4,6
+AP-AC13,Tower Air Purifier Mai-13,Air Care,Mainstream,Active,Plant-D (Hanoi),49,12,400,262,138,4,6
+AP-AC14,Whole-Room Humidifier Mai-14,Air Care,Mainstream,Active,Plant-D (Hanoi),54,12,370,241,129,4,6
+AP-AC15,Smart Portable AC Val-15,Air Care,Value,Active,Plant-D (Hanoi),59,12,340,220,120,4,6
+AP-AC16,HEPA Air Purifier Val-16,Air Care,Value,Active,Plant-D (Hanoi),44,12,420,276,144,4,6
+AP-AC17,Dual-Inverter Dehumidifier Val-17,Air Care,Value,Active,Plant-D (Hanoi),49,12,390,255,135,4,6
+AP-AC18,Tower Air Purifier Val-18,Air Care,Value,Phase-Out,Plant-D (Hanoi),54,12,360,234,126,4,6
+AP-AC19,Whole-Room Humidifier Val-19,Air Care,Value,Phase-Out,Plant-D (Hanoi),59,12,330,213,117,4,6
+AP-AC20,Smart Portable AC Val-20,Air Care,Value,EOL,Plant-D (Hanoi),44,12,300,192,108,4,6

@@ -1,0 +1,78 @@
+package com.channelallocation.planning;
+
+import com.channelallocation.domain.Model.*;
+import com.channelallocation.ingestion.DataService;
+import com.channelallocation.simulation.SimulationEngine;
+import com.channelallocation.simulation.SimulationEngine.*;
+import org.springframework.stereotype.Service;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.*;
+
+@Service
+public class PlanningService {
+    private final DataService data;
+    private final SimulationEngine engine=new SimulationEngine();
+    private final Result baseline;
+    public PlanningService(DataService data){this.data=data;baseline=engine.simulate(data.snapshot(),List.of());}
+    public record Summary(Costs costs,BigDecimal totalCost,BigDecimal fillRate,long demandUnits,long fulfilledUnits,
+                          int stockoutDcWeeks,int overflowDcWeeks,int terminalInTransitUnits,int deferredUnits,List<RegionalExposure> regions) {}
+    public record Product(Sku sku,BigDecimal totalCost,int shortUnits,int shortageWeeks,int overflowWeeks) {}
+    public record Portfolio(String snapshotId,String engineVersion,String ruleStatus,Summary baseline,List<Product> products,
+                            List<String> dcs,Map<String,Integer> sourceCounts,List<String> warnings) {}
+    public record HistorySummary(String dc,int observations,int validSellOutWeeks,BigDecimal averageSellOut,
+                                 BigDecimal recentSixWeekAverageSellOut,int recentValidWeeks) {}
+    public record Detail(Sku sku,List<Balance> balances,List<Po> purchaseOrders,List<Map<String,String>> history,
+                         List<HistorySummary> historySummary,List<Map<String,String>> promotions,List<Rate> routes) {}
+    public record Comparison(String snapshotId,String engineVersion,long draftVersion,String ruleStatus,Summary baseline,
+                             Summary planned,BigDecimal netSavings,List<Balance> balances,List<String> warnings) {}
+    public static final List<String> WARNINGS=List.of(
+        "Operational-message extraction is pending. Carrier and finance rules are not yet verified; approval is blocked.",
+        "Physical capacity and dock constraints require final source interpretation; this preview is not an executable plan.",
+        "Forecast savings cover W34–W41 only. Deferred orders and terminal transfers remain future obligations.");
+    public record RegionalExposure(String dc, long shortUnits, BigDecimal overflowCost) {}
+
+    public Summary summary(Result result) {
+        var byRegion = result.balances().stream().collect(
+                java.util.stream.Collectors.groupingBy(Balance::dc, TreeMap::new, java.util.stream.Collectors.toList()));
+        var regions = byRegion.entrySet().stream().map(entry -> {
+            var rows = entry.getValue();
+            long shortUnits = rows.stream().mapToLong(Balance::shortUnits).sum();
+            BigDecimal overflowCost = rows.stream().map(row -> row.costs().overflow())
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            return new RegionalExposure(entry.getKey(), shortUnits, overflowCost);
+        }).toList();
+        return new Summary(result.costs(), result.totalCost(), result.fillRate(), result.demandUnits(),
+                result.fulfilledUnits(), result.stockoutDcWeeks(), result.overflowDcWeeks(),
+                result.terminalInTransitUnits(), result.deferredUnits(), regions);
+    }
+    public Portfolio portfolio(){
+        var grouped=new HashMap<String,List<Balance>>();baseline.balances().forEach(b->grouped.computeIfAbsent(b.sku(),k->new ArrayList<>()).add(b));
+        List<Product> products=data.snapshot().skus().values().stream().map(s->{var rows=grouped.get(s.id());
+            return new Product(s,rows.stream().map(b->b.costs().total()).reduce(BigDecimal.ZERO,BigDecimal::add),rows.stream().mapToInt(Balance::shortUnits).sum(),
+                    (int)rows.stream().filter(b->b.shortUnits()>0).count(),(int)rows.stream().filter(b->b.overflowUnits().signum()>0).count());
+        }).sorted(Comparator.comparing(Product::totalCost).reversed().thenComparing(p->p.sku().id())).toList();
+        return new Portfolio(data.snapshot().id(),SimulationEngine.VERSION,"PENDING_EXTRACTION",summary(baseline),products,new TreeSet<>(data.snapshot().dcs().keySet()).stream().toList(),data.snapshot().counts(),WARNINGS);
+    }
+    public Detail detail(String sku){
+        Sku item=data.snapshot().skus().get(sku);if(item==null)throw new NoSuchElementException("Unknown SKU");
+        var history=data.snapshot().history().stream().filter(r->r.get("sku").equals(sku)).sorted(Comparator.comparing((Map<String,String> r)->r.get("week")).thenComparing(r->r.get("region_dc"))).toList();
+        List<HistorySummary> summaries=new TreeSet<>(data.snapshot().dcs().keySet()).stream().map(dc->{
+            var rows=history.stream().filter(r->r.get("region_dc").equals(dc)).toList();
+            var valid=rows.stream().filter(r->!r.get("edi_feed_status").equals("MISSING_FEED")).toList();
+            var recent=rows.subList(Math.max(0,rows.size()-6),rows.size()).stream().filter(r->!r.get("edi_feed_status").equals("MISSING_FEED")).toList();
+            return new HistorySummary(dc,rows.size(),valid.size(),average(valid),average(recent),recent.size());
+        }).toList();
+        return new Detail(item,baseline.balances().stream().filter(b->b.sku().equals(sku)).toList(),
+                data.snapshot().pos().values().stream().filter(p->p.sku().equals(sku)).sorted(Comparator.comparingInt(Po::week).thenComparing(Po::id)).toList(),
+                history,summaries,data.snapshot().promos().stream().filter(r->r.get("sku").equals(sku)).toList(),
+                data.snapshot().rates().values().stream().sorted(Comparator.comparing(Rate::fromDc).thenComparing(Rate::toDc).thenComparing(Rate::mode)).toList());
+    }
+    public Comparison simulate(String snapshotId,long version,List<Action> actions){
+        if(!data.snapshot().id().equals(snapshotId))throw new StaleSnapshotException();
+        Result planned=engine.simulate(data.snapshot(),actions);
+        return new Comparison(snapshotId,SimulationEngine.VERSION,version,"PENDING_EXTRACTION",summary(baseline),summary(planned),baseline.totalCost().subtract(planned.totalCost()),planned.balances(),WARNINGS);
+    }
+    private BigDecimal average(List<Map<String,String>> rows){if(rows.isEmpty())return null;return rows.stream().map(r->new BigDecimal(r.get("sell_out_units"))).reduce(BigDecimal.ZERO,BigDecimal::add).divide(BigDecimal.valueOf(rows.size()),2,RoundingMode.HALF_UP);}
+    public static class StaleSnapshotException extends RuntimeException {}
+}

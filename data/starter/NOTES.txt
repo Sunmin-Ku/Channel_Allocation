@@ -1,0 +1,133 @@
+CHANNEL INVENTORY & ALLOCATION PLANNING HANDOFF NOTES
+Cycle: W34 Rolling 8-Week Execution (W34-W41)
+Prepared by: Commercial Supply Chain & Channel Operations Team
+================================================================================
+
+1. PLANNING HORIZON & PROMOTIONAL CADENCE (W34-W41)
+--------------------------------------------------------------------------------
+This data snapshot covers an 8-week forward rolling horizon (W34 through W41)
+across 120 appliance SKUs spanning six product categories (Refrigeration,
+Laundry, Dishwashers, Cooking, Floor Care, and Air Care) and five US regional
+distribution centers (Northeast, Southeast, Midwest, Southwest, and West).
+
+Two major retail promotional waves fall inside the 8-week window:
+  - Wave 1 (Labor Day Circular): W35 and W36
+  - Wave 2 (Fall Refresh Event): W39 and W40
+
+Refer to promo_calendar_8w.csv for exact retailer, SKU, placement tier
+(Front-Page Hero vs. Feature Tile), expected lift, and zero-grace OTIF flags.
+Because ending inventory rolls forward week by week across all 8 weeks,
+transfers or purchase order changes executed in W34-W36 directly reshape
+available stock during W39-W40.
+
+2. REGIONAL DC NETWORK & STORAGE CAPACITY
+--------------------------------------------------------------------------------
+Each regional DC serves a primary national retail partner out of regional
+3PL infrastructure (see dc_master_and_capacity.csv):
+  - Northeast (Newark, NJ)  -> Apex Retail
+  - Southeast (Savannah, GA)-> Coastal Appliance
+  - Midwest   (Joliet, IL)  -> Metro Home
+  - Southwest (Dallas, TX)  -> Heartland Builders
+  - West      (Ontario, CA) -> Summit Club
+
+Target operating guardrails for every active SKU x DC week are 2.0 to 10.0
+weeks of supply (WOS), measured against that SKU-DC's 8-week average weekly
+forecast demand. Pay close attention to regional utilization vs. national
+aggregates: a balanced national WOS roll-up often masks acute regional
+shortages alongside bloated port-entry inventory on the opposite coast.
+
+West DC (Ontario, CA) is approaching physical pallet capacity (23,650 / 24,000
+pallets utilized entering W34). Clearing slow/excess West stock into underserved
+regions and deferring unneeded inbound West POs are critical to stabilizing 3PL
+storage spend.
+
+3. RETAILER OTIF COMPLIANCE & PROMOTIONAL PENALTIES
+--------------------------------------------------------------------------------
+All five retail partners enforce strict weekly On-Time In-Full (OTIF) delivery
+Service Level Agreements documented in dc_master_and_capacity.csv and repeated
+on trailing rows in retailer_sla_and_history_104w.csv:
+  - Non-promo weeks: When weekly DC fill rate falls below the retailer SLA %,
+    every short unit incurs 1.0x the retailer's compliance penalty rate.
+  - Promo weeks (W35, W36, W39, W40): Short units during promotional windows
+    incur a 1.5x promo compliance penalty multiplier on top of the lost gross
+    margin (wholesale_price_usd - landed_cost_usd) for every unshipped unit.
+  - Hero placement SKUs carry zero executive grace waivers; avoid relying on
+    after-the-fact vendor dispute credits.
+
+4. INTER-DC LOGISTICS MODES, LEAD TIMES & FINANCE GOVERNANCE
+--------------------------------------------------------------------------------
+Planners may rebalance physical stock across any of the 20 directed DC pairs in
+logistics_rate_card.csv using two freight service levels:
+  - Standard_LTL: Ships in week t, arrives into destination DC in week t+1
+    (1-week transit lag). Lower per-unit freight rate; ideal when spotting gaps
+    one or more weeks ahead.
+  - Expedited_Team: Ships in week t, arrives same week t (0-week transit lag).
+    Higher per-unit freight rate; used selectively to rescue immediate current-
+    week shortfalls or cover tight carrier Standard_LTL bottlenecks.
+
+All inter-DC outbound transfers must respect inventory conservation: you can
+never transfer more units out of a source DC than it physically holds in that
+week after accounting for opening stock, inbound POs, and prior arrivals.
+Watch for downstream cascading impacts before pulling inventory out of interior
+DCs (Midwest or Southwest): a warehouse with plenty of inventory in W34-W35
+may still require that stock to meet its own W36 or W39-W40 promotional demand.
+
+Finance Governance Policy: High expedited spend is audited weekly by Commercial
+Finance. Check ops_comms_240.jsonl for the active weekly Expedited_Team spend
+threshold requiring formal executive justification.
+
+5. FACTORY PURCHASE ORDERS, PORT FLAGS & LIFECYCLE RULES
+--------------------------------------------------------------------------------
+Scheduled inbound factory quantities in weekly_dc_supply_demand_8w.csv roll up
+directly from open PO line items in open_factory_pos.csv:
+  - Pulling a PO forward 1 week (t -> t-1) incurs $55/unit in factory expediting
+    fees and is only permitted where can_pull_forward = true.
+  - Deferring a PO out beyond the W41 horizon removes its scheduled receipt
+    from the 8-week window for a $12/unit vendor rebooking fee, and is only
+    permitted where can_defer = true.
+  - PO lines marked On Water or Port Dwell in W34 are physically committed and
+    cannot be pulled or deferred.
+  - SKUs marked Lifecycle Status = EOL (*20 series across each category) have
+    zero scheduled inbound POs and must be allowed to sell through organically
+    without new factory expedited pulls.
+
+6. HOLDING COSTS & 3PL OVERFLOW STORAGE SURCHARGES
+--------------------------------------------------------------------------------
+Every unit remaining in ending DC inventory at week close incurs two potential
+carrying charges:
+  - Baseline weekly holding cost (sku_master_and_economics.csv): $3-$8/unit/wk
+    depending on cube and category, applied to total ending on-hand units.
+  - 3PL Overflow Surcharge: Whenever ending inventory at any DC exceeds its
+    10.0-week WOS ceiling, every excess unit above 10.0 * avg_8w_demand incurs
+    an additional $6/unit/week 3PL surcharge on top of baseline holding cost.
+
+Deferring unneeded factory POs into overstocked DCs eliminates recurring weekly
+holding and overflow charges for a modest one-time $12/unit deferral fee.
+
+7. TRAILING 104-WEEK (2-YEAR) HISTORY & DATA HYGIENE CHECKS
+--------------------------------------------------------------------------------
+retailer_sla_and_history_104w.csv provides two full years (2024-W34 to 2026-W33)
+of weekly sell-in shipments vs. retailer POS consumer sell-out across all 120
+SKUs and 5 retail accounts. Before pulling forward incremental factory supply or
+trusting recent order spikes, compare trailing 6-week sell-in vs. consumer
+sell-out momentum by retailer to detect store-level inventory buildup.
+
+Data Hygiene Alert: Always inspect the edi_feed_status column when aggregating
+trailing POS sell-out velocity. Retailers occasionally experience EDI 852 feed
+outages (flagged MISSING_FEED with blank sell_out_units). Missing EDI weeks
+MUST be excluded from denominators when calculating sell-through averages rather
+than coerced to zero.
+
+8. UNSTRUCTURED OPERATIONAL COMMUNICATIONS FEED (ops_comms_240.jsonl)
+--------------------------------------------------------------------------------
+ops_comms_240.jsonl captures 240 operational updates across Email, Slack,
+Carrier Portal notices, and 3PL billing bulletins leading into the W34 cycle.
+Most messages are routine facility/IT/HR traffic, while roughly a dozen
+messages establish binding hard carrier caps, finance approval thresholds,
+3PL billing cutoffs, port constraints, or critical retail context.
+
+Important Reading Rule: Always inspect message timestamps cleanly -- carrier and
+3PL teams occasionally issue revised allocations later the same day that
+supersede earlier morning advisories. Always build against the latest valid
+operational constraint per lane and week, and retain msg_id citations on every
+plan alert and executive sign-off note.

@@ -1,0 +1,6 @@
+dc,city_state,operator_3pl,primary_retailer,otif_sla_pct,compliance_fee_per_short_unit_usd,promo_penalty_multiplier,max_pallet_capacity,current_utilized_pallets,weekly_dock_outbound_cap_units,target_min_wos,target_max_wos
+Northeast,"Newark, NJ",Eastern 3PL Partners,Apex Retail,0.95,64,1.5,18500,14100,9500,2.0,10.0
+Southeast,"Savannah, GA",PortSide Logistics,Coastal Appliance,0.94,58,1.5,15000,11300,7800,2.0,10.0
+Midwest,"Joliet, IL",Heartland Freight 3PL,Metro Home,0.92,52,1.5,21000,16900,10500,2.0,10.0
+Southwest,"Dallas, TX",LoneStar Distribution,Heartland Builders,0.93,55,1.5,16500,12400,8200,2.0,10.0
+West,"Ontario, CA",Pacific West 3PL,Summit Club,0.97,72,1.5,24000,23650,12000,2.0,10.0

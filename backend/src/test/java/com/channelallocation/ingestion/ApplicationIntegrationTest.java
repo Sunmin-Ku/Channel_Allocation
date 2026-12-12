@@ -1,0 +1,48 @@
+package com.channelallocation.ingestion;
+
+import com.channelallocation.planning.PlanningService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.http.MediaType;
+import static org.assertj.core.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:integration;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1","spring.ai.model.chat=none","workbench.data-dir=../data/starter"})
+@AutoConfigureMockMvc
+class ApplicationIntegrationTest {
+    @Autowired DataService data;
+    @Autowired JdbcTemplate db;
+    @Autowired MockMvc mvc;
+    @Autowired PlanningService planning;
+    @Test void databaseImportIsAtomicAndRepeatable() throws Exception {
+        int before=db.queryForObject("SELECT COUNT(*) FROM source_record",Integer.class);
+        assertThat(before).isEqualTo(data.snapshot().sources().size());
+        data.initialize();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM source_record",Integer.class)).isEqualTo(before);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM data_snapshot",Integer.class)).isEqualTo(1);
+    }
+    @Test void manualPortfolioWorksWithoutAnyModelKey() throws Exception {
+        mvc.perform(get("/api/portfolio")).andExpect(status().isOk()).andExpect(jsonPath("$.products.length()").value(120))
+                .andExpect(jsonPath("$.ruleStatus").value("PENDING_EXTRACTION")).andExpect(header().exists("X-Request-Id"));
+    }
+    @Test void staleSnapshotAndInvalidActionsAreSafeClientErrors() throws Exception {
+        mvc.perform(post("/api/simulations").contentType(MediaType.APPLICATION_JSON).content("{\"snapshotId\":\"old\",\"draftVersion\":0,\"actions\":[]}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STALE_SNAPSHOT"));
+        mvc.perform(post("/api/simulations").contentType(MediaType.APPLICATION_JSON).content("{\"snapshotId\":\""+data.snapshot().id()+"\",\"draftVersion\":1,\"actions\":[{\"type\":\"TRANSFER\",\"sku\":\"AP-RF01\",\"fromDc\":\"West\",\"toDc\":\"Northeast\",\"mode\":\"Expedited_Team\",\"week\":34,\"units\":999999}]}"))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.violations[0].code").value("INSUFFICIENT_STOCK"));
+    }
+    @Test void historyAveragesExcludeMissingFeedsInsteadOfAddingZeros() {
+        var sku=data.snapshot().history().stream().filter(r->r.get("edi_feed_status").equals("MISSING_FEED")).findFirst().orElseThrow().get("sku");
+        var detail=planning.detail(sku);
+        var summary=detail.historySummary().stream().filter(r->r.validSellOutWeeks()<104).findFirst().orElseThrow();
+        var valid=detail.history().stream().filter(r->r.get("region_dc").equals(summary.dc())&&!r.get("edi_feed_status").equals("MISSING_FEED")).toList();
+        var sum=valid.stream().map(r->new java.math.BigDecimal(r.get("sell_out_units"))).reduce(java.math.BigDecimal.ZERO,java.math.BigDecimal::add);
+        assertThat(summary.averageSellOut()).isEqualByComparingTo(sum.divide(java.math.BigDecimal.valueOf(valid.size()),2,java.math.RoundingMode.HALF_UP));
+        assertThat(summary.validSellOutWeeks()).isEqualTo(valid.size());
+    }
+}

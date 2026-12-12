@@ -1,0 +1,38 @@
+import { test, expect } from "@playwright/test";
+
+test("real data, valid simulation, stale draft, impossible action and restored local draft", async ({ page }) => {
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  await page.goto("/");
+  await expect(page.getByText("120 of 120 products")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Approve plan · unavailable" })).toBeDisabled();
+  await page.getByRole("button", { name: "Add to draft" }).click();
+  await page.getByRole("button", { name: "Simulate eight-week impact" }).click();
+  await expect(page.getByText("Current Java result · operational validation pending")).toBeVisible();
+  await expect(page.getByText("Proposed balances")).toBeVisible();
+  await page.getByLabel("Quantity", { exact: true }).fill("999999");
+  await page.getByRole("button", { name: "Add to draft" }).click();
+  await expect(page.getByText("Draft changed. Recalculate before reviewing costs.")).toBeVisible();
+  await page.getByRole("button", { name: "Simulate eight-week impact" }).click();
+  await expect(page.locator(".error[role=alert]")).toContainText("available before same-week transfers");
+  await page.reload();
+  await expect(page.getByText("Draft restored from this device. Simulate to refresh its results.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove action 2" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("filters, history and mobile layout remain usable", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("120 of 120 products")).toBeVisible();
+  await page.getByLabel("Find a product").fill("AP-RF01");
+  await expect(page.getByText("1 of 120 products")).toBeVisible();
+  await page.getByText("104-week retailer history · Northeast", { exact: true }).click();
+  await expect(page.getByRole("img", { name: /104-week sell-in/ })).toBeVisible();
+  await page.getByRole("button", { name: /Open assistant/ }).click();
+  await expect(page.getByText("Planning stays available.")).toBeVisible();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: "test-results/mobile.png", fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 1050 });
+  await page.screenshot({ path: "test-results/desktop.png", fullPage: true });
+});

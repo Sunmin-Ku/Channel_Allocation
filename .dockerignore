@@ -1,0 +1,15 @@
+.git
+.tools
+.local
+**/node_modules
+**/.next
+**/target
+**/.local
+.env*
+.agents
+.codex
+.aws
+explainers
+*.zip
+*.html
+**/test-results
