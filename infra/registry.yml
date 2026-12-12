@@ -30,7 +30,7 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: repo:Sunmin-Ku/Channel_Allocation:ref:refs/heads/main
+                token.actions.githubusercontent.com:sub: repo:Sunmin-Ku@60365761/Channel_Allocation@1494090113:ref:refs/heads/main
       Policies:
         - PolicyName: PublishWorkbenchImages
           PolicyDocument:
