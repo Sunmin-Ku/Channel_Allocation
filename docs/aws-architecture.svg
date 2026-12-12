@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="680" viewBox="0 0 1400 680" role="img" aria-labelledby="title desc">
+<title id="title">Channel allocation · AWS deployment (v1)</title>
+<desc id="desc">A planner connects over HTTPS to CloudFront, which requires reviewer credentials and forwards to port 80 on one EC2 instance. The security group admits only CloudFront. Docker Compose runs Next.js, Spring Boot and PostgreSQL; only Next.js is published. PostgreSQL stores plans, the approval ledger and extracted rules on an encrypted EBS volume with daily snapshots. Java calls an external AI provider for rule extraction and the copilot; manual planning works if it is down. Images come from Amazon ECR, secrets from SSM Parameter Store, and administrators use SSM Session Manager with no SSH.</desc>
+<style>text{font-family:Arial,sans-serif;fill:#ecf3f7}.heading{font-size:25px;font-weight:700}.label{font-size:17px;font-weight:700}.note{font-size:14px;fill:#c5d1d9}.small{font-size:12.5px;fill:#c5d1d9}</style>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path fill="#87c5ff" d="M0 0L10 5L0 10Z"/></marker>
+<marker id="arrow-ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path fill="#f0b86e" d="M0 0L10 5L0 10Z"/></marker>
+<marker id="arrow-svc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path fill="#9fb3c2" d="M0 0L10 5L0 10Z"/></marker>
+</defs>
+<rect x="1" y="1" width="1398" height="678" rx="9" fill="#17212a" stroke="#384751" stroke-width="1.8"/>
+<text x="24" y="40" class="heading">Channel allocation · AWS deployment (v1)</text>
+<text x="24" y="66" class="note">Read the request from left to right. Results return along the same path.</text>
+<text x="24" y="88" class="note">Matches the AWS section of DECISIONS.md.</text>
+
+<!-- External AI provider -->
+<rect x="760" y="16" width="420" height="90" rx="9" fill="#2e2a20" stroke="#f0b86e" stroke-width="1.8"/>
+<text x="776" y="42" class="label">External AI provider</text>
+<text x="776" y="66" class="note">Required: rule extraction and copilot</text>
+<text x="776" y="88" class="note">If down: manual planning and simulation still work</text>
+
+<!-- AWS edge -->
+<text x="192" y="250" class="small">AWS edge · global</text>
+<rect x="190" y="258" width="222" height="146" rx="9" fill="#203243" stroke="#85bded" stroke-width="1.8"/>
+<text x="204" y="284" class="label">Amazon CloudFront</text>
+<text x="204" y="308" class="note">HTTPS · *.cloudfront.net</text>
+<text x="204" y="330" class="note">Login: basic-auth function</text>
+<text x="204" y="352" class="note">/api/* never cached</text>
+<text x="204" y="374" class="note">To origin: HTTP · port 80</text>
+
+<!-- Planner -->
+<rect x="16" y="295" width="150" height="72" rx="9" fill="#203243" stroke="#85bded" stroke-width="1.8"/>
+<text x="28" y="323" class="label">Planner</text>
+<text x="28" y="348" class="note">Browser · HTTPS</text>
+
+<!-- Region, VPC, subnet, EC2 -->
+<rect x="430" y="130" width="950" height="530" rx="9" fill="#19232b" stroke="#c2cfd7" stroke-width="1.8"/>
+<text x="445" y="155" class="label">AWS · us-east-1</text>
+<rect x="446" y="166" width="918" height="300" rx="9" fill="#17212a" stroke="#8296a5" stroke-width="1.8"/>
+<text x="461" y="190" class="label">VPC · 10.20.0.0/16</text>
+<rect x="462" y="200" width="886" height="256" rx="9" fill="#1a2731" stroke="#b29be9" stroke-width="1.8" stroke-dasharray="8 5"/>
+<text x="477" y="222" class="label">Public subnet · 10.20.1.0/24</text>
+<rect x="478" y="232" width="854" height="214" rx="9" fill="#19242d" stroke="#8397aa" stroke-width="1.8"/>
+<text x="493" y="256" class="label">EC2 · t3.medium (4 GB)</text>
+
+<!-- Compose network -->
+<rect x="500" y="268" width="810" height="104" rx="9" fill="#182c32" stroke="#5dc5b9" stroke-width="1.8" stroke-dasharray="7 5"/>
+<text x="515" y="290" class="label">Docker Compose · internal network</text>
+<rect x="525" y="300" width="180" height="62" rx="9" fill="#203243" stroke="#85bded" stroke-width="1.8"/>
+<text x="537" y="325" class="label">Next.js</text>
+<text x="537" y="349" class="note">UI · published :80</text>
+<rect x="770" y="300" width="200" height="62" rx="9" fill="#203243" stroke="#85bded" stroke-width="1.8"/>
+<text x="782" y="325" class="label">Spring Boot</text>
+<text x="782" y="349" class="note">Simulation · rules · :8080</text>
+<rect x="1090" y="300" width="200" height="62" rx="9" fill="#203243" stroke="#85bded" stroke-width="1.8"/>
+<text x="1102" y="325" class="label">PostgreSQL 16</text>
+<text x="1102" y="349" class="note">Plans · ledger · rules</text>
+
+<!-- Disk -->
+<rect x="1090" y="384" width="200" height="50" rx="9" fill="#203243" stroke="#85bded" stroke-width="1.8"/>
+<text x="1102" y="405" class="label">Encrypted EBS</text>
+<text x="1102" y="425" class="small">Kept on instance termination</text>
+
+<!-- EC2 notes -->
+<text x="493" y="398" class="note">Security group: port 80 from CloudFront only · no port 22</text>
+<text x="493" y="420" class="note">Only Next.js is published; API and database stay internal</text>
+
+<!-- Main request path -->
+<path d="M166 331H186" stroke="#87c5ff" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M412 331H521" stroke="#87c5ff" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M705 331H766" stroke="#87c5ff" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="737" y="322" class="small" text-anchor="middle">/api</text>
+<path d="M970 331H1086" stroke="#87c5ff" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="1028" y="322" class="small" text-anchor="middle">JDBC · 5432</text>
+<path d="M1190 362V380" stroke="#87c5ff" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+
+<!-- AI egress -->
+<path d="M940 300V110" stroke="#f0b86e" stroke-width="2" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-ai)"/>
+<text x="950" y="124" class="small">Outbound HTTPS · Java only</text>
+
+<!-- Supporting AWS services -->
+<rect x="446" y="490" width="210" height="72" rx="9" fill="#1f2a33" stroke="#9fb3c2" stroke-width="1.6"/>
+<text x="458" y="517" class="label">Amazon ECR</text>
+<text x="458" y="541" class="note">Images from GitHub Actions</text>
+<rect x="680" y="490" width="210" height="72" rx="9" fill="#1f2a33" stroke="#9fb3c2" stroke-width="1.6"/>
+<text x="692" y="517" class="label">SSM Parameter Store</text>
+<text x="692" y="541" class="note">DB password · AI key</text>
+<rect x="914" y="490" width="210" height="72" rx="9" fill="#1f2a33" stroke="#9fb3c2" stroke-width="1.6"/>
+<text x="926" y="517" class="label">SSM Session Manager</text>
+<text x="926" y="541" class="note">Admin shell · no SSH</text>
+<rect x="1148" y="490" width="210" height="72" rx="9" fill="#1f2a33" stroke="#9fb3c2" stroke-width="1.6"/>
+<text x="1160" y="517" class="label">EBS snapshots</text>
+<text x="1160" y="541" class="note">Daily (DLM) · kept 7 days</text>
+
+<path d="M551 490V450" stroke="#9fb3c2" stroke-width="1.6" fill="none" marker-end="url(#arrow-svc)"/>
+<text x="558" y="482" class="small">pull images</text>
+<path d="M785 490V450" stroke="#9fb3c2" stroke-width="1.6" fill="none" marker-end="url(#arrow-svc)"/>
+<text x="792" y="482" class="small">secrets at start</text>
+<path d="M1019 490V450" stroke="#9fb3c2" stroke-width="1.6" fill="none" marker-end="url(#arrow-svc)"/>
+<text x="1026" y="482" class="small">admin access</text>
+<path d="M1230 434V486" stroke="#9fb3c2" stroke-width="1.6" fill="none" marker-end="url(#arrow-svc)"/>
+<text x="1237" y="482" class="small">snapshot</text>
+
+<!-- Recovery note -->
+<text x="446" y="600" class="note">Host failure: EC2 automatic recovery keeps the same disk. Bad data: an operator picks a snapshot and runs the restore script through SSM.</text>
+<text x="446" y="624" class="note">Single host, no high availability. CloudFront → EC2 is HTTP until a custom domain is added.</text>
+</svg>

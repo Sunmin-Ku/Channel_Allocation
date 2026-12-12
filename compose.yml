@@ -33,7 +33,9 @@ services:
       args:
         BACKEND_URL: http://backend:8080
     ports:
-      - "127.0.0.1:3000:3000"
+      # Local default stays on loopback. On EC2 set FRONTEND_BIND=0.0.0.0 and
+      # FRONTEND_PORT=80; the security group admits only CloudFront.
+      - "${FRONTEND_BIND:-127.0.0.1}:${FRONTEND_PORT:-3000}:3000"
     depends_on:
       - backend
     restart: unless-stopped

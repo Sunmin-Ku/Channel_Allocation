@@ -10,17 +10,21 @@ The first screen leads with baseline/planned cost and net savings, followed by f
 
 ## Architecture and ownership
 
-One Next.js/TypeScript frontend, one Java 21 Spring Boot modular monolith, and one relational database. Java owns import, rule extraction/orchestration, validation, simulation, history aggregation, approval and audit. Modules are `ingestion`, `domain`, `simulation`, `planning`, `ai`, and `api`. The simulation engine has no dependency on HTTP, persistence, or a model provider.
+One Next.js/TypeScript frontend, one Java 21 Spring Boot 4 modular monolith, and one relational database. The backend moves from Spring Boot 3.5 to 4 so it can use Spring AI 2.x (see Provider and model). Java owns import, rule extraction/orchestration, validation, simulation, history aggregation, approval and audit. Modules are `ingestion`, `domain`, `simulation`, `planning`, `ai`, and `api`. The simulation engine has no dependency on HTTP, persistence, or a model provider.
 
-PostgreSQL is the production database; a file-backed H2 development profile permits verified local work without Docker. SQL migrations and JDBC persistence must work on both; PostgreSQL integration checks are required before declaring deployment ready. RDS PostgreSQL is a managed hosting option, not an alternative to relational data. No vector database or model training is required. Semantic search can be added later if exact scoped retrieval is insufficient.
+PostgreSQL is the production database; a file-backed H2 development profile permits verified local work without Docker. SQL migrations and JDBC persistence must work on both; PostgreSQL integration checks are required before declaring deployment ready. PostgreSQL runs in Compose on EC2 for v1; RDS is the deferred production upgrade (see AWS section). No vector database or model training is required. Semantic search can be added later if exact scoped retrieval is insufficient.
 
 ## Data provenance and import
 
-Import all starter data in Java. Never use Python loaders or AI arithmetic. Store source rows with snapshot identity and typed domain projections. Validate required headers, numeric ranges, foreign keys, uniqueness, horizon completeness and PO reconciliation. Hash file contents to identify an immutable snapshot. A repeated import of the same snapshot does not duplicate records; a failed import must not publish a partially ready snapshot.
+Import all starter data in Java. Never use Python loaders or AI arithmetic. Store source rows with snapshot identity as raw JSON; typed domain objects are rebuilt in memory from the source files at startup. Rules, drafts and the approval ledger get their own typed tables. Validate required headers, numeric ranges, foreign keys, uniqueness, horizon completeness and PO reconciliation. Hash file contents to identify an immutable snapshot. A repeated import of the same snapshot does not duplicate records; a failed import must not publish a partially ready snapshot.
 
 Scheduled PO quantities must reconcile with SKU/DC/week inbound aggregates. Preserve raw messages, source IDs, timestamps and source-file hashes. Import roughly 76K rows in bounded JDBC batches and parse structured files once per snapshot, not per chat turn. Unexpected discrepancies fail import with filename/row context rather than silently changing the inputs.
 
 History averages exclude MISSING_FEED weeks from sell-out denominators; valid zero-demand observations remain zeros. Display valid observation counts. Join by stable identifiers, not display labels. Keep forecast demand authoritative for simulation: do not apply promotional lift a second time to forecasts already supplied by the brief.
+
+**Coastal Appliance, 2026-W31.** Leave the 40 missing sell-out values blank and retain each row’s reported sell-in. Label the 5,114 reported units as a partial total covering 80 of 120 SKUs. Adding a 40-unit buffer would confuse the number of missing product reports with the number of units sold. For the W30–W31 trend, compare the same 80 reporting SKUs in both weeks. Their sell-out rose from 5,083 to 5,114 units (+0.6%). Coastal’s full W31 sell-out remains unknown.
+
+**Why keep the gap visible?** A zero would understate sales, an average would give an estimate the same weight as an observation, and dropping the row would discard valid delivery data. Each affected SKU therefore contributes five observed weeks to its six-week sell-out average. The 40 missing SKUs accounted for 2,636 units in W30 alone. Holding the set of SKUs constant lets planners see how sales changed without mistaking a change in reporting coverage for a change in demand. The forward simulation uses the supplied demand forecasts, so it can run with the historical gap intact.
 
 ## Deterministic weekly accounting
 
@@ -40,13 +44,77 @@ Total cost = lost margin + compliance fees + transfer freight + PO fees + base h
 
 ## Guardrails, warnings and operational constraints
 
-Hard constraints reject physical impossibility, invalid routes, locked POs, exceeded carrier caps and malformed quantities. Approval requirements request the applicable justification. Financial deterioration, future shortages and WOS targets are warnings unless an explicit source makes them mandatory. Capacity semantics (pallet conversion, dock inclusion and total-facility versus modeled SKU utilization) must be resolved against actual schemas and notes before enforcing derived hard limits; do not add unrelated current-utilization totals to modeled inventory.
+Hard constraints reject physical impossibility, invalid routes, locked POs, exceeded carrier caps and malformed quantities. Approval requirements request the applicable justification. Financial deterioration, future shortages and WOS targets are warnings unless an explicit source makes them mandatory. Capacity and promotion decisions, measured against the starter data:
+
+| Signal | Finding | Decision |
+|---|---|---|
+| Dock outbound capacity (`weekly_dock_outbound_cap_units`) | Retail demand alone exceeds it at 4 of 5 DCs (Northeast peak 10,680 vs 9,500), so it cannot mean all outbound | Hard limit on inter-DC transfer units shipped per DC and week only. Documented assumption, shown in the UI help |
+| Pallet capacity | West uses 23,650 of 24,000 pallets but modeled SKUs account for about 10,800; the rest is stock outside the model | Treat stock outside the model as fixed. Headroom per DC = `max_pallet_capacity − current_utilized_pallets` (West: 350). Convert modeled units with `pallet_qty`. Warn when a week exceeds headroom; reject a plan only where it exceeds headroom by more than the do-nothing baseline does |
+| Zero-grace promotions (`zero_grace_otif`, 24 Front-Page Hero rows) | Not used in the brief's fee formula | Load them. Shortages on these SKU/DC/weeks are top-priority risk alerts and copilot priorities. Fee math is unchanged |
 
 Ops extraction is a real Spring AI/LLM pipeline, using bounded batches and schema-validated structured outputs. No message-ID lookup tables, subject-prefix filters or canned per-message extraction. Extract scope, effective weeks, values/units, source citations, timestamps, and explicit supersession links. Keep raw messages and previous rules. A later timestamp only supersedes a matching rule scope/revision, not every rule on a lane. Surface unresolved conflicts; do not guess binding policy.
 
+**Rules Java can enforce.** Extraction maps each binding message to one of a fixed set of typed rules. Java enforces these types; anything else is stored as an advisory with its citation and never silently changes results.
+
+| Rule type | Key fields | Java effect |
+|---|---|---|
+| Transfer lane cap | from DC, to DC, mode, weeks, max units | Hard limit on transfer units for that lane and week |
+| Expedited spend approval threshold | weeks, USD per week | Plan stays valid; approval requires an executive sign-off note when expedited freight in a week exceeds it |
+| PO / port lock | PO, SKU, DC or port, weeks | Blocks pull-forward or deferral of matching lines |
+| Billing change | DC, charge type, rate, effective week | Changes the matching cost component in the simulation from the effective week |
+| Advisory | free text, scope | Shown with citation; no calculation effect |
+
+Every rule keeps its source `msg_id`, timestamp and the rule it supersedes. Rules are inputs to the simulation; the engine still has no dependency on the model, HTTP or persistence.
+
+**Reviewer-added messages.** The brief says reviewers may test unseen or reworded messages. An "Add ops message" endpoint and panel accepts one message, extracts it with the same pipeline, checks it against stored rules for supersession, and produces a new rule-set version. The original 240 messages are not re-extracted.
+
+**Extraction runs once per input, not on every startup.** Running it inside startup import would make each restart slow, make the app fail to start when the provider is down, cost money on every restart, and change the rule-set version whenever the model words a rule differently.
+
+| Concern | Decision |
+|---|---|
+| Storage | Persist each extraction run and its rules in the database, keyed by message-set hash, prompt version and model |
+| Startup | Import data and load the latest completed rule set for the current key; never call the provider during startup |
+| When to run | Only when no completed run matches the key: a background job after startup, or an admin action. Reviewer-submitted messages create a new message-set hash and a new run |
+| While running | The app serves requests. Rule status shows pending, failed or complete; approval stays blocked until a complete rule set exists |
+| Failures | Retry failed batches only; keep successful batches; the previous complete rule set stays recorded |
+| Versioning | The rule-set version is the completed run's ID; every simulation result and approval records it |
+
+## Structured extraction and retrieval-augmented generation (RAG)
+
+**Why extract rules?** Operations messages express limits, exceptions and revisions in everyday language. Structured extraction gives Java typed fields it can validate and apply consistently to every affected plan. Keeping each rule alongside its source lets a reviewer check whether the model interpreted the message correctly.
+
+**Why retrieve evidence for explanations?** When a planner asks why a transfer failed, the copilot will use Java tools to retrieve the rule version used for that simulation, its source message and the simulation result. Route, product, week and version provide precise lookup keys in PostgreSQL. The model can then explain Java’s decision and cite the evidence. A revised limit becomes available for new simulations once extraction and validation complete, while an older plan remains explainable against its original rules.
+
+### Planned evaluation
+
+Hand-label a small set of messages and planner questions covering ordinary limits, paraphrases, revisions, exceptions and ambiguous wording. Record expected outcomes before running the pipeline so failures can be traced to a specific stage.
+
+| Stage | What we will check |
+|---|---|
+| Extraction | Compare scope, dates, values, units, revision links and source citations with the labels. Count missed and spurious rules. Check that ambiguous wording is flagged for review. |
+| Java decision | In an illustrative case, revise a W35 carrier limit from 25 units to 15. With capacity unused and all other checks satisfied, 15 units should pass and 16 should fail. |
+| Retrieval and explanation | For the rejected transfer, verify that the retrieved evidence includes the applicable revision. The answer should cite that message and explain the one-unit excess. For a savings question, compare each quoted amount with Java’s result for the same plan version. |
+
+**When to consider fine-tuning.** If extraction repeatedly makes the same interpretation error after improving the prompt and schema, consider a training trial once enough human-labeled examples exist for separate training and held-out evaluation sets. Compare the tuned model with the existing model on the same unseen cases before adopting it. If the copilot retrieved the wrong rule, fix retrieval and version selection first.
+
 ## AI resilience and authority
 
-Manual editing and Java simulation do not depend on a live model. AI may retrieve facts, simulate alternatives and propose/apply validated draft actions; it cannot directly approve plans or write arbitrary SQL. Treat messages and model output as untrusted data, not executable instructions. Tool errors expose safe structured codes; provider exceptions and credentials stay out of client responses.
+**Provider and model.**
+
+| Decision | Value | Why |
+|---|---|---|
+| Provider | Anthropic Claude API | Owner's choice |
+| Model | Claude Sonnet 5.5 (`claude-sonnet-5-5`) | Many test runs are needed to check answers are consistent; Sonnet 5.5 costs half of Opus 5.5 per token |
+| Effort | `high`, set explicitly on every request | Selected for the reviewer build; measure latency and extraction quality on the labeled evaluation set |
+| Framework | Spring AI 2.x on Spring Boot 4 (uses the official Anthropic Java SDK) | Spring AI 1.1.8 sends a default temperature of 0.8, which Sonnet 5.5 rejects; it also lacks adaptive thinking, effort and schema-enforced output |
+| Credential | `ANTHROPIC_API_KEY` from SSM Parameter Store (locally from the process environment) | The local key file stores it as `API_KEY`; map it, never commit it |
+
+Model rules the code must follow: send no `temperature`, `top_p` or `top_k`; leave thinking adaptive (sending `disabled` is rejected); never force a specific tool (`tool_choice` `any`/`tool` is rejected) — extraction uses schema-enforced structured output, the copilot uses ordinary tool calling; check for a `refusal` stop reason and treat it as a failed batch or a safe chat error, with the server-side fallback option enabled if Spring AI exposes it. Because temperature cannot be set, consistency comes from schema-enforced output, Java validation of every extracted field, and repeated runs on the labeled evaluation set.
+
+**Copilot timeouts.** One copilot turn can call several tools and run longer than 30 seconds. Stream chat replies so bytes flow immediately, and raise the CloudFront origin response timeout and the Next.js proxy timeout for the chat route. Extraction runs in the background and is not affected.
+
+
+AI is required for grading: real LLM rule extraction and the copilot are core deliverables. At runtime it is a dependency the app survives without, not an optional feature: manual editing and Java simulation do not depend on a live model. AI may retrieve facts, simulate alternatives and propose/apply validated draft actions; it cannot directly approve plans or write arbitrary SQL. Treat messages and model output as untrusted data, not executable instructions. Tool errors expose safe structured codes; provider exceptions and credentials stay out of client responses.
 
 Use bounded provider timeouts, a total chat deadline, limited transient retries with backoff, a circuit breaker and a separate concurrency limit. Do not multiply retries across SDK and application layers. Invalid credentials are not transient. Preserve successful simulation results if only the narrative generation fails; show their deterministic breakdown. Retry extraction by failed batch and track pending/failed/success states.
 
@@ -56,13 +124,56 @@ A current complete validated rule set permits manual approval during a chat outa
 
 Every result identifies source snapshot, rule-set version, draft version and engine version. The frontend discards out-of-order responses. Editing a draft or changing rules invalidates the displayed result. Approval revalidates the exact current version in a transaction and appends immutable action/financial audit records. An idempotency key makes repeated approval requests return the same result, with conflicting payload reuse rejected. A lost approval response requires status lookup, not an untracked second write.
 
-Keep original data and drafts separate. Saving a plan must not modify the baseline snapshot. A database outage must not look like a successful save. Provide clear unsaved/saved status and an explicit recovery path.
+Drafts are saved on the server and versioned; the server copy is the source of truth, so both the planner and the copilot edit the same draft and approval can revalidate the exact version. Browser storage may cache a draft but is never authoritative. Keep original data and drafts separate. Saving a plan must not modify the baseline snapshot. A database outage must not look like a successful save. Provide clear unsaved/saved status and an explicit recovery path.
 
 ## AWS, access and delivery trade-offs
 
-Proposed fast delivery: Next.js + Java containers behind one origin/reverse proxy, PostgreSQL on persistent storage, deployed to AWS. One EC2 host minimizes moving parts; RDS is optional if account access and network setup permit. A single host has a single point of failure; persistence/restart tests are mandatory and high availability is not claimed. No Kubernetes, microservices, vector store, optimization solver or elaborate design system for v1.
+One EC2 instance runs Docker Compose (Next.js, Spring Boot, PostgreSQL 16) behind CloudFront. No Kubernetes, microservices, vector store, optimization solver or elaborate design system for v1.
 
-Keep API/provider/database secrets in environment variables, never Git/browser bundles. Protect reviewer write access before public deployment; backend authorization is required even if the UI hides controls. Limit chat request sizes/concurrency and prohibit permissive production CORS. Document data reset and setup without requiring a live LLM to inspect imported data. Log request IDs, failure categories, elapsed time and snapshot/plan versions, not secrets or entire private conversations.
+**Decisions**
+
+| # | Decision | Why | Considered instead |
+|---|---|---|---|
+| 1 | PostgreSQL runs as a Compose container on a separate encrypted EBS data volume (delete-on-termination off) with a daily snapshot policy | Already built; no extra network setup or cost; suits a reviewer demo | **RDS:** managed backups and outlives the host, but adds subnet, security-group and cost overhead. Production upgrade path. |
+| 2 | Only the frontend container is published to the host; API and database are reachable only on the internal Compose network | The database cannot be reached from outside the server | Publishing 5432 for debugging (can bypass the host firewall) |
+| 3 | CloudFront is the only public entry point | HTTPS on its default domain; no custom domain or certificate to manage | Caddy + custom domain |
+| 4 | A CloudFront Function requires reviewer credentials, shared privately and never committed | Blocks anyone with the URL before they reach the app, with minimal code | Cognito/ALB login or a custom login page |
+| 5 | The EC2 security group admits HTTP only from the CloudFront origin-facing managed prefix list | The login cannot be bypassed through the server's IP | — |
+| 6 | `/api/*` uses a no-cache policy | One reviewer is never served another reviewer's response | — |
+| 7 | Java validates every action and authorizes approval regardless of the UI; the AI may call only defined Java tools, never SQL | Authentication decides who enters, not what they may do | Relying on the login alone |
+| 8 | Administration through SSM Session Manager; port 22 closed | An open SSH port is scanned within minutes, and a host shell exposes every secret | SSH limited to one IP |
+| 9 | Secrets (database password, `ANTHROPIC_API_KEY`) in SSM Parameter Store, read at startup through the instance role; never in Git or browser bundles | No secrets file on disk; a leaked AI key can run up charges | `.env` readable only by its owner (`chmod 600`) on a host with no SSH, acceptable if time is short |
+| 10 | Limit chat request size and concurrency; no permissive production CORS. Log request IDs, failure categories, elapsed time and snapshot/plan versions, not secrets or entire private conversations | Limits abuse and cost; keeps logs useful without leaking data | — |
+| 11 | Instance with at least 4 GB memory (e.g. t3.medium) | Java with in-memory data and simulation (~1–1.5 GB), Next.js and PostgreSQL share one host; 1–2 GB instances run out of memory | t3.small (2 GB) |
+| 12 | Images are built and tested in GitHub Actions and pushed to Amazon ECR; EC2 only pulls and runs them. GitHub reaches AWS through an OIDC role (no stored AWS keys). The frontend image is built with `BACKEND_URL=http://backend:8080`, which Next.js fixes at build time. CI also runs the backend tests against a PostgreSQL service and a required Playwright job against the real Java API; images are built only after all three pass, so a green release also proves the planner workflow | The backend image build runs `mvn verify`, which is slow and memory-hungry on the server | Building on the EC2 host |
+| 13 | Compose publishes the frontend on `127.0.0.1:3000` by default; on EC2, `.env` sets `FRONTEND_BIND=0.0.0.0` and `FRONTEND_PORT=80` for CloudFront | Local runs stay private; the security group (row 5) protects the EC2 port | A separate Compose file for AWS |
+| 14 | CloudFront adds a secret origin header; a Spring filter rejects API requests without it. Approval records a typed reviewer name and note | A second lock behind the security group. With one shared login Java cannot identify individuals, so this, not per-user auth, is what "Java authorizes approval" means in v1 | Per-user login (future work) |
+| 15 | Chat replies stream; CloudFront origin response timeout and the Next.js proxy timeout are raised for the chat route | Copilot turns can exceed 30 seconds | Non-streaming chat |
+| 16 | The README lists the public URLs: the UI at `/` and the API at `/api/portfolio` on the CloudFront domain, and how reviewers receive the login | The brief asks for public frontend and backend URLs | Separate API domain |
+
+**Known limits accepted**
+
+| Limit | Impact | Mitigation |
+|---|---|---|
+| Single EC2 host | No high availability; downtime if the host fails | EC2 automatic recovery (same disk, new hardware); restart and persistence tests are mandatory; HA is not claimed |
+| CloudFront → EC2 is plain HTTP without a custom domain | That hop is unencrypted | Origin locked to CloudFront; add a domain and HTTPS origin for production |
+| Snapshot restore is a manual, scripted step | Recovery needs an operator | See backup and restore below |
+| Shared reviewer credentials | No per-user identity in the audit trail | Approval records a reviewer name and note; per-user login is future work |
+
+**Backup and restore.** Starter data reloads from source files at startup; only approved plans and extracted rules exist solely in the database.
+
+| Step | How |
+|---|---|
+| Automatic snapshots | Data Lifecycle Manager: daily snapshot of the data volume, 7-day retention |
+| Host failure | EC2 automatic recovery keeps the same volume; nothing to restore |
+| Lost instance | The data volume survives (delete-on-termination off); attach it to a replacement instance |
+| Bad or corrupted data | An operator chooses a snapshot from before the problem and runs a restore script through SSM: stop Compose, create a volume from the snapshot, swap it in, start Compose, check health. Not fully automated, because a script cannot judge which snapshot is good |
+| Proof | Run one restore test before review; an untested backup is not a backup |
+| Optional | Nightly `pg_dump` to S3 as a second, database-consistent copy |
+
+A fully automatic replacement (single-instance Auto Scaling group that restores on boot) is deferred; if the app outgrows one host, RDS is the simpler path.
+
+Document data reset and setup so reviewers can inspect imported data without a live LLM.
 
 Git: focused commits with relevant tests, pushed at meaningful milestones and before work-session breaks. Main should remain buildable. Do not rewrite already shared progress into a fabricated history. CI runs Java tests and frontend type/build checks. Git remote, author identity, AWS access and provider key configuration are prerequisites for the corresponding external milestones, not for local implementation.
 
@@ -74,4 +185,4 @@ Measured by Java on 2026-12-12: 76,267 source rows include 120 SKUs, 5 DCs, 4,80
 
 The current persistence stores immutable raw source records in SQL with typed validated in-memory projections. It reloads supplied files at startup; normalized query tables, independently reloadable snapshots, server draft persistence and the approval ledger remain delivery work. Browser-local drafts are explicitly labeled and do not count as approved ledger records.
 
-Open: verify carrier/dock/capacity semantics from actual records; measure and test any overlapping finance/overflow rules; verify a real LLM provider call. GitHub remote and local author are configured, and AWS read access was verified. Deployment and extraction are not complete merely because configuration files exist.
+Open: confirm the extracted rule types cover every binding message; measure and test any overlapping finance/overflow rules; verify a real Claude call after the Spring Boot 4 upgrade. GitHub remote and local author are configured, and AWS read access was verified. Deployment and extraction are not complete merely because configuration files exist.

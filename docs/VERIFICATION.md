@@ -37,6 +37,9 @@ Snapshot `f32fdace46c146f8759db7c7e12cdeb5f6936aabf4e28891e34e5dbf47d14689`, eng
 - Server-side draft persistence, final approval/idempotency ledger, reviewer authorization.
 - PostgreSQL container integration and AWS deployment, restart recovery on AWS, public URLs.
 - GitHub-hosted CI: pending the first push. Remote and repository-local author are configured; the initial remote advertised no refs.
-- Credential location checked locally: `.agents/skills/apikey.env`, variable `API_KEY`. `git check-ignore -v` confirms the `.agents/` rule excludes it; no credential value was printed.
+- Credential location checked locally: `.agents/skills/apikey.env`, variable `API_KEY`. `git check-ignore -v` confirms the `.agents/` rule excludes it; no credential value was printed. It is an Anthropic Claude API key; the app will read it as `ANTHROPIC_API_KEY` after build step 1.
+- Spring Boot 4 / Spring AI 2.x upgrade and a live `claude-sonnet-5-5` call (build step 1).
+- Typed rule enforcement, dock/pallet/zero-grace checks and the "Add ops message" flow (build step 2).
+- CloudFront login and secret origin header, origin refusal of direct requests, streamed chat within timeouts, and one snapshot restore test (build step 5).
 
 Dockerfiles and Compose are setup artifacts, not evidence of a successful cloud deployment.

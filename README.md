@@ -2,7 +2,7 @@
 
 An internal planning workbench for a US appliance manufacturer: inspect regional shortages and excess stock, simulate transfers and factory-order changes across W34–W41, compare eight-week cost against doing nothing, and retain approved plans with their rationale.
 
-**Current status:** runnable local preview with real starter data, deterministic Java simulations, and an exception-first workbench. AI extraction, final operational guardrails, the approval ledger, reviewer authorization, and AWS deployment remain in progress. Approval is deliberately disabled. See [delivery checkpoints](docs/BUILD_PLAN.md), [design decisions](DECISIONS.md), and [verification evidence](docs/VERIFICATION.md).
+**Current status:** runnable local preview with real starter data, deterministic Java simulations, and an exception-first workbench. AI extraction, final operational guardrails, the approval ledger, reviewer authorization, and AWS deployment remain in progress. Approval is deliberately disabled. See the [build direction](docs/BUILD_PLAN.md) (the single plan for remaining work), [design decisions](DECISIONS.md), and [verification evidence](docs/VERIFICATION.md).
 
 ## What works
 
@@ -64,7 +64,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Compose binds only the frontend to localhost and keeps PostgreSQL/API internal. PostgreSQL uses a named persistent volume. **The Docker/PostgreSQL path has not yet been executed in this environment**, which lacks Docker. Do not treat these files as a completed public deployment.
+Compose publishes only the frontend, on localhost by default (`FRONTEND_BIND`/`FRONTEND_PORT`), and keeps PostgreSQL/API internal. On AWS the frontend is published on port 80 for CloudFront, and the security group admits only CloudFront; see the AWS section of [DECISIONS.md](DECISIONS.md) and the [architecture diagram](docs/aws-architecture.svg). PostgreSQL uses a named persistent volume. **The Docker/PostgreSQL path has not yet been executed in this environment**, which lacks Docker. Do not treat these files as a completed public deployment.
 
 ## Configuration
 
@@ -75,8 +75,11 @@ Compose binds only the frontend to localhost and keeps PostgreSQL/API internal. 
 | `DATABASE_USER` / `DATABASE_PASSWORD` | Backend database credentials | Local H2 defaults; required for PostgreSQL |
 | `PORT` / `SERVER_ADDRESS` | Java listener | `8080` / `127.0.0.1` |
 | `BACKEND_URL` | Next.js server-side API proxy destination | `http://127.0.0.1:8080` |
-| `AI_CHAT_MODEL` | Optional Spring AI chat provider activation | `none` while orchestration is pending |
-| `OPENAI_API_KEY` / `OPENAI_MODEL` | Future live-provider integration | No key; model configurable |
+| `FRONTEND_BIND` / `FRONTEND_PORT` | Host address and port Compose publishes the frontend on | `127.0.0.1` / `3000` locally; `0.0.0.0` / `80` on EC2 behind CloudFront |
+| `AI_CHAT_MODEL` | Spring AI chat provider activation | `none` while orchestration is pending |
+| `OPENAI_API_KEY` / `OPENAI_MODEL` | Current placeholder provider settings in code | No key |
+
+**Planned in build step 1** ([build direction](docs/BUILD_PLAN.md)): the backend moves to Spring Boot 4 and Spring AI 2.x with the Anthropic provider. `OPENAI_*` is replaced by `ANTHROPIC_API_KEY` (from SSM Parameter Store on AWS); the model is `claude-sonnet-5-5` at effort `high`, with no temperature setting. See the AI section of [DECISIONS.md](DECISIONS.md).
 
 `.env` is read by Docker Compose, not automatically sourced by the shell scripts. For non-Docker execution, set variables in the process environment through your preferred secure mechanism. Never commit credentials or put provider keys in browser-visible variables. The AI module is not operational merely because a key is set.
 
@@ -90,10 +93,12 @@ Java Spring Boot
   ├── simulation: pure deterministic eight-week engine
   ├── planning: baseline cache, scenario comparisons, history queries
   ├── api: validated requests and structured errors
-  └── ai: reserved integration boundary; live work pending
+  └── ai: planned — Claude Sonnet 5.5 via Spring AI 2.x for rule extraction and the copilot
           │
 Relational database (H2 local / PostgreSQL deployment)
 ```
+
+On AWS (planned, not deployed): CloudFront with a reviewer login in front of one EC2 instance running Docker Compose (Next.js, Spring Boot, PostgreSQL on an encrypted EBS volume). See [the architecture diagram](docs/aws-architecture.svg) and the AWS section of [DECISIONS.md](DECISIONS.md).
 
 Java owns all inventory and financial results. AI will propose actions and explain Java tool results. A chat outage must not disable manual simulation; incomplete operational-rule extraction blocks final approval.
 
