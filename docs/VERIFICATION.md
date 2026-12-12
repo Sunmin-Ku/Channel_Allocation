@@ -52,3 +52,9 @@ Deployed source `b43afa2` through a passing [GitHub Actions run](https://github.
 ### Outstanding
 
 Full operational extraction and supersession, binding rules in the simulation, physical-capacity and promotion guardrails, sign-off and idempotent approval, tool-grounded streaming copilot, snapshot restore and independent reviewer walkthrough remain open. The deployed path verifies message review and draft persistence. Projected savings can change when message-derived rules are applied.
+
+## Carrier checks by shipment week
+
+Sonnet 5.5 at high effort processed the 240 starter messages in six batches for carrier capacity. The release includes the extracted rules, exact source quotations, prompt version and input file hash. Java loads the matching bundle without contacting the provider during simulation. An updated message file needs a fresh carrier extraction. To regenerate in a configured environment, set `ANTHROPIC_API_KEY` and set `CARRIER_EXPORT_PATH` to an absolute output path, then run `mvn -f backend/pom.xml -Dtest=ExportCarrierRulesTest test`. Review the generated bundle before packaging it.
+
+The simulation API integration test uses two products with sufficient West inventory. In W34, 400 + 250 standard units to Northeast pass. Adding one more unit returns HTTP 422 and cites MSG-168. Moving the 651 standard units in W35 returns HTTP 200 and cites MSG-231. Using expedited shipping in W34 also passes the carrier check. Approval remains pending for other operational rules.

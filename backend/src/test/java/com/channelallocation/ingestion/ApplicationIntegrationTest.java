@@ -36,6 +36,28 @@ class ApplicationIntegrationTest {
         mvc.perform(post("/api/simulations").contentType(MediaType.APPLICATION_JSON).content("{\"snapshotId\":\""+data.snapshot().id()+"\",\"draftVersion\":1,\"actions\":[{\"type\":\"TRANSFER\",\"sku\":\"AP-RF01\",\"fromDc\":\"West\",\"toDc\":\"Northeast\",\"mode\":\"Expedited_Team\",\"week\":34,\"units\":999999}]}"))
                 .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.violations[0].code").value("INSUFFICIENT_STOCK"));
     }
+    @Test void carrierCapUsesCombinedSkuQuantityAndShipWeek() throws Exception {
+        // Both products have enough West stock in either week.
+        transferPlan(34, "Standard_LTL", 250).andExpect(status().isOk());
+        transferPlan(34, "Standard_LTL", 251).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.violations[0].code").value("CARRIER_LANE_CAP"))
+                .andExpect(jsonPath("$.violations[0].message").value(
+                        "W34 West → Northeast Standard_LTL: 651 units planned across all SKUs, limit 650. Reduce by 1. Source: MSG-168."));
+        transferPlan(35, "Standard_LTL", 251).andExpect(status().isOk())
+                .andExpect(jsonPath("$.carrierChecks[0].source").value("MSG-231"))
+                .andExpect(jsonPath("$.carrierChecks[0].units").value(651));
+        transferPlan(34, "Expedited_Team", 251).andExpect(status().isOk());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions transferPlan(int week, String mode, int secondUnits) throws Exception {
+        String request = """
+                {"snapshotId":"%s","draftVersion":1,"actions":[
+                  {"type":"TRANSFER","sku":"AP-RF01","fromDc":"West","toDc":"Northeast","mode":"%s","week":%d,"units":400},
+                  {"type":"TRANSFER","sku":"AP-LA01","fromDc":"West","toDc":"Northeast","mode":"%s","week":%d,"units":%d}]}
+                """.formatted(data.snapshot().id(), mode, week, mode, week, secondUnits);
+        return mvc.perform(post("/api/simulations").contentType(MediaType.APPLICATION_JSON).content(request));
+    }
+
     @Test void historyAveragesExcludeMissingFeedsInsteadOfAddingZeros() {
         var sku=data.snapshot().history().stream().filter(r->r.get("edi_feed_status").equals("MISSING_FEED")).findFirst().orElseThrow().get("sku");
         var detail=planning.detail(sku);

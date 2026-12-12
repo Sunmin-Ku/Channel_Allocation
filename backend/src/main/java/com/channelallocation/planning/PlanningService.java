@@ -3,6 +3,10 @@ package com.channelallocation.planning;
 import com.channelallocation.domain.Model.*;
 import com.channelallocation.ingestion.DataService;
 import com.channelallocation.simulation.SimulationEngine;
+import com.channelallocation.simulation.CarrierPolicy;
+import org.springframework.core.io.ClassPathResource;
+import tools.jackson.databind.ObjectMapper;
+import java.io.IOException;
 import com.channelallocation.simulation.SimulationEngine.*;
 import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
@@ -14,7 +18,25 @@ public class PlanningService {
     private final DataService data;
     private final SimulationEngine engine=new SimulationEngine();
     private final Result baseline;
-    public PlanningService(DataService data){this.data=data;baseline=engine.simulate(data.snapshot(),List.of());}
+    private final Optional<CarrierPolicy> carrierPolicy;
+    private final List<String> warnings;
+
+    public PlanningService(DataService data, ObjectMapper json) throws IOException {
+        this.data = data;
+        var snapshot = data.snapshot();
+        baseline = engine.simulate(snapshot, List.of());
+        try (var input = new ClassPathResource("rules/carrier-limits.json").getInputStream()) {
+            var bundle = json.readValue(input, CarrierPolicy.Bundle.class);
+            carrierPolicy = Optional.of(bundle)
+                    .filter(b -> b.messageHash().equals(snapshot.hashes().get("ops_comms_240.jsonl")))
+                    .map(b -> new CarrierPolicy(snapshot, b));
+        }
+        warnings = List.of(carrierPolicy.isPresent()
+                ? "Carrier limits apply by shipping lane and week. Other operational rules are pending; approval is blocked."
+                : "Carrier limits are unverified for this message set. These estimates cannot be approved.",
+                "Physical capacity and dock constraints require final source interpretation; this preview is not an executable plan.",
+                "Forecast savings cover W34–W41 only. Deferred orders and terminal transfers remain future obligations.");
+    }
     public record Summary(Costs costs,BigDecimal totalCost,BigDecimal fillRate,long demandUnits,long fulfilledUnits,
                           int stockoutDcWeeks,int overflowDcWeeks,int terminalInTransitUnits,int deferredUnits,List<RegionalExposure> regions) {}
     public record Product(Sku sku,BigDecimal totalCost,int shortUnits,int shortageWeeks,int overflowWeeks) {}
@@ -25,11 +47,7 @@ public class PlanningService {
     public record Detail(Sku sku,List<Balance> balances,List<Po> purchaseOrders,List<Map<String,String>> history,
                          List<HistorySummary> historySummary,List<Map<String,String>> promotions,List<Rate> routes) {}
     public record Comparison(String snapshotId,String engineVersion,long draftVersion,String ruleStatus,Summary baseline,
-                             Summary planned,BigDecimal netSavings,List<Balance> balances,List<String> warnings) {}
-    public static final List<String> WARNINGS=List.of(
-        "Operational-message extraction is pending. Carrier and finance rules are not yet verified; approval is blocked.",
-        "Physical capacity and dock constraints require final source interpretation; this preview is not an executable plan.",
-        "Forecast savings cover W34–W41 only. Deferred orders and terminal transfers remain future obligations.");
+                             Summary planned,BigDecimal netSavings,List<Balance> balances,List<String> warnings,List<CarrierPolicy.Check> carrierChecks) {}
     public record RegionalExposure(String dc, long shortUnits, BigDecimal overflowCost) {}
 
     public Summary summary(Result result) {
@@ -52,7 +70,7 @@ public class PlanningService {
             return new Product(s,rows.stream().map(b->b.costs().total()).reduce(BigDecimal.ZERO,BigDecimal::add),rows.stream().mapToInt(Balance::shortUnits).sum(),
                     (int)rows.stream().filter(b->b.shortUnits()>0).count(),(int)rows.stream().filter(b->b.overflowUnits().signum()>0).count());
         }).sorted(Comparator.comparing(Product::totalCost).reversed().thenComparing(p->p.sku().id())).toList();
-        return new Portfolio(data.snapshot().id(),SimulationEngine.VERSION,"PENDING_EXTRACTION",summary(baseline),products,new TreeSet<>(data.snapshot().dcs().keySet()).stream().toList(),data.snapshot().counts(),WARNINGS);
+        return new Portfolio(data.snapshot().id(),SimulationEngine.VERSION,"PENDING_EXTRACTION",summary(baseline),products,new TreeSet<>(data.snapshot().dcs().keySet()).stream().toList(),data.snapshot().counts(),warnings);
     }
     public Detail detail(String sku){
         Sku item=data.snapshot().skus().get(sku);if(item==null)throw new NoSuchElementException("Unknown SKU");
@@ -70,8 +88,9 @@ public class PlanningService {
     }
     public Comparison simulate(String snapshotId,long version,List<Action> actions){
         if(!data.snapshot().id().equals(snapshotId))throw new StaleSnapshotException();
+        var carrierChecks = carrierPolicy.map(policy -> policy.validate(actions)).orElse(List.of());
         Result planned=engine.simulate(data.snapshot(),actions);
-        return new Comparison(snapshotId,SimulationEngine.VERSION,version,"PENDING_EXTRACTION",summary(baseline),summary(planned),baseline.totalCost().subtract(planned.totalCost()),planned.balances(),WARNINGS);
+        return new Comparison(snapshotId,SimulationEngine.VERSION,version,"PENDING_EXTRACTION",summary(baseline),summary(planned),baseline.totalCost().subtract(planned.totalCost()),planned.balances(),warnings,carrierChecks);
     }
     private BigDecimal average(List<Map<String,String>> rows){if(rows.isEmpty())return null;return rows.stream().map(r->new BigDecimal(r.get("sell_out_units"))).reduce(BigDecimal.ZERO,BigDecimal::add).divide(BigDecimal.valueOf(rows.size()),2,RoundingMode.HALF_UP);}
     public static class StaleSnapshotException extends RuntimeException {}

@@ -1,0 +1,46 @@
+{
+  "messageHash" : "6189dcfb50e21da112f3e4583de467100b1398ca4f1fdcd67cae3da19f1f2653",
+  "model" : "claude-sonnet-5-5",
+  "promptVersion" : "carrier-limits-v1",
+  "rules" : [ {
+    "source" : "MSG-014",
+    "from" : "West",
+    "to" : "Northeast",
+    "mode" : "Standard_LTL",
+    "firstWeek" : 34,
+    "lastWeek" : 34,
+    "maxUnits" : 500,
+    "supersedes" : null,
+    "quote" : "Pacific Linehaul is capping W34 West -> Northeast Standard_LTL freight at 500 units combined across all SKUs. Cap lifts in W35."
+  }, {
+    "source" : "MSG-042",
+    "from" : "West",
+    "to" : "Southeast",
+    "mode" : "Standard_LTL",
+    "firstWeek" : 34,
+    "lastWeek" : 34,
+    "maxUnits" : 350,
+    "supersedes" : null,
+    "quote" : "limits W34 West -> Southeast Standard_LTL freight to a hard combined cap of 350 units across all SKUs"
+  }, {
+    "source" : "MSG-168",
+    "from" : "West",
+    "to" : "Northeast",
+    "mode" : "Standard_LTL",
+    "firstWeek" : 34,
+    "lastWeek" : 34,
+    "maxUnits" : 650,
+    "supersedes" : "MSG-014",
+    "quote" : "W34 West -> Northeast Standard_LTL hard cap is raised from 500 units to 650 units combined across all SKUs"
+  }, {
+    "source" : "MSG-231",
+    "from" : "*",
+    "to" : "*",
+    "mode" : "Standard_LTL",
+    "firstWeek" : 35,
+    "lastWeek" : 41,
+    "maxUnits" : null,
+    "supersedes" : null,
+    "quote" : "normal uncapped Standard_LTL equipment availability across all 20 directed DC lanes from W35 through W41"
+  } ]
+}
