@@ -82,3 +82,31 @@ jobs:
             frontend/test-results/
             ${{ runner.temp }}/api.log
             ${{ runner.temp }}/web.log
+  publish:
+    needs: [backend, frontend, browser]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ECR_PUBLISHER_ROLE != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.ECR_PUBLISHER_ROLE }}
+          aws-region: us-east-1
+      - uses: aws-actions/amazon-ecr-login@v2
+        id: registry
+      - name: Publish tested images by commit
+        env:
+          REGISTRY: ${{ steps.registry.outputs.registry }}
+        run: |
+          for service in backend frontend; do
+            repo="channel-allocation/$service"
+            if aws ecr describe-images --repository-name "$repo" --image-ids imageTag="$GITHUB_SHA" >/dev/null 2>&1; then
+              continue
+            fi
+            image="$REGISTRY/$repo:$GITHUB_SHA"
+            docker build --build-arg BACKEND_URL=http://backend:8080 -f "$service/Dockerfile" -t "$image" .
+            docker push "$image"
+          done
