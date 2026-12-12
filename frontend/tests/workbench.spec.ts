@@ -51,7 +51,7 @@ test("a saved server draft reopens in a fresh browser context", async ({ page, b
     await page.getByRole("button", { name: "Save server draft" }).click();
     await expect(page.getByText(/Saved version 2/)).toBeVisible();
     await reopened.getByRole("button", { name: "Save server draft" }).click();
-    await expect(reopened.getByRole("alert")).toContainText("A newer version is saved");
+    await expect(reopened.locator("#draft").getByRole("alert")).toContainText("A newer version is saved");
   } finally {
     await second.close();
   }
