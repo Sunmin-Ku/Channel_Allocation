@@ -1,0 +1,159 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Single-host reviewer environment with CloudFront-only ingress
+Parameters:
+  Ami:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+  CloudFrontPrefix:
+    Type: String
+    Default: pl-3b927c52
+  ReviewerDigest:
+    Type: String
+    AllowedPattern: '[a-f0-9]{64}'
+  OriginSecret:
+    Type: String
+    NoEcho: true
+    AllowedPattern: '[a-f0-9]{64}'
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.20.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+  Subnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.20.1.0/24
+      MapPublicIpOnLaunch: true
+  Gateway:
+    Type: AWS::EC2::InternetGateway
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: { VpcId: !Ref Vpc, InternetGatewayId: !Ref Gateway }
+  Routes:
+    Type: AWS::EC2::RouteTable
+    Properties: { VpcId: !Ref Vpc }
+  InternetRoute:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties: { RouteTableId: !Ref Routes, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref Gateway }
+  RouteAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { RouteTableId: !Ref Routes, SubnetId: !Ref Subnet }
+  Ingress:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId: !Ref Vpc
+      GroupDescription: Only CloudFront can connect to the web origin
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, SourcePrefixListId: !Ref CloudFrontPrefix }
+  HostRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns: [arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore]
+      Policies:
+        - PolicyName: PullWorkbenchRelease
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Deny
+                Action: [ssm:GetParameter, ssm:GetParameters]
+                NotResource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/channel-allocation/review/*
+              - {Effect: Allow, Action: ecr:GetAuthorizationToken, Resource: '*'}
+              - Effect: Allow
+                Action: [ecr:BatchCheckLayerAvailability, ecr:BatchGetImage, ecr:GetDownloadUrlForLayer]
+                Resource: !Sub arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/channel-allocation/*
+  HostProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties: { Roles: [!Ref HostRole] }
+  Host:
+    Type: AWS::EC2::Instance
+    DependsOn: [InternetRoute, RouteAssociation]
+    Properties:
+      InstanceType: t3.medium
+      ImageId: !Ref Ami
+      SubnetId: !Ref Subnet
+      IamInstanceProfile: !Ref HostProfile
+      SecurityGroupIds: [!Ref Ingress]
+      MetadataOptions: { HttpTokens: required, HttpPutResponseHopLimit: 1 }
+      Tags: [{Key: Name, Value: channel-allocation-review}]
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: { VolumeType: gp3, VolumeSize: 20, Encrypted: true, DeleteOnTermination: true }
+        - DeviceName: /dev/sdf
+          Ebs: { VolumeType: gp3, VolumeSize: 12, Encrypted: true, DeleteOnTermination: false }
+      UserData:
+        Fn::Base64: |
+          #!/bin/bash
+          set -euo pipefail
+          dnf install -y docker
+          systemctl enable --now docker
+          plug=/usr/local/lib/docker/cli-plugins
+          mkdir -p "$plug"
+          cd /var/tmp
+          base=https://github.com/docker/compose/releases/download/v2.39.4
+          curl -fsSLO "$base/docker-compose-linux-x86_64"
+          curl -fsSLO "$base/docker-compose-linux-x86_64.sha256"
+          sha256sum -c docker-compose-linux-x86_64.sha256
+          install -m 755 docker-compose-linux-x86_64 "$plug/docker-compose"
+          for dev in /dev/nvme*n1; do
+            if [[ $(/sbin/ebsnvme-id -b "$dev") == *sdf ]]; then data="$dev"; fi
+          done
+          test -b "$data"
+          if ! blkid "$data"; then mkfs.xfs "$data"; fi
+          mkdir -p /srv/workbench
+          echo "UUID=$(blkid -s UUID -o value "$data") /srv/workbench xfs defaults 0 2" >> /etc/fstab
+          mount /srv/workbench
+          mkdir -p /srv/workbench/postgres
+          systemctl enable --now amazon-ssm-agent
+  Auth:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: channel-allocation-reviewer
+      AutoPublish: true
+      FunctionConfig: { Comment: Check shared reviewer credentials, Runtime: cloudfront-js-2.0 }
+      FunctionCode: !Sub |
+        import crypto from 'crypto';
+        function handler(event) {
+          var request = event.request;
+          var auth = request.headers.authorization;
+          if (!auth || crypto.createHash('sha256').update(auth.value).digest('hex') !== '${ReviewerDigest}') {
+            return {statusCode:401,headers:{'www-authenticate':{value:'Basic realm="Allocation review"'},'cache-control':{value:'no-store'}}};
+          }
+          delete request.headers.authorization;
+          return request;
+        }
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        PriceClass: PriceClass_100
+        Origins:
+          - Id: workbench
+            DomainName: !GetAtt Host.PublicDnsName
+            OriginCustomHeaders:
+              - {HeaderName: X-Workbench-Origin, HeaderValue: !Ref OriginSecret}
+            CustomOriginConfig:
+              OriginProtocolPolicy: http-only
+              HTTPPort: 80
+              OriginReadTimeout: 60
+        DefaultCacheBehavior:
+          TargetOriginId: workbench
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+          OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+          FunctionAssociations:
+            - { EventType: viewer-request, FunctionARN: !GetAtt Auth.FunctionARN }
+Outputs:
+  Domain: { Value: !GetAtt Distribution.DomainName }
+  HostId: { Value: !Ref Host }

@@ -42,6 +42,16 @@ First connect one browser action to Java, a stored message and a live model. Dep
 | 5 | **AWS** (parallel after step 0). CI runs a **browser-test job** that is a required gate: build the backend JAR, start it and the Next.js production server, install Chromium (`npx playwright install --with-deps chromium`), run `npm run test:e2e` against `http://127.0.0.1:3000`, and upload the Playwright trace on failure. `playwright.config.ts` has no `webServer`, so the job must start both servers and wait for `/actuator/health` and the page to respond. Images are built only after Java, PostgreSQL and browser tests pass. CI builds images and pushes to ECR through a GitHub OIDC role; frontend image built with `BACKEND_URL=http://backend:8080`; backend tests run against a PostgreSQL service in CI. EC2 t3.medium; encrypted data volume kept on termination; daily snapshots; SSM Parameter Store and Session Manager; no port 22. CloudFront with basic-auth function, `/api/*` not cached, secret origin header, raised timeouts for chat; security group admits only CloudFront | CI shows the browser-test job passing and image builds depending on it; live URL works through the login; the server's IP is refused; requests without the origin header are rejected; restart keeps data; one snapshot restore test passes | D6, D11, D12, D13, D18 |
 | 6 | **Docs and walkthrough.** README public URLs (`/` and `/api/portfolio`), login delivery, config table; VERIFICATION evidence; reviewer flow shortage → simulation → sign-off → reopen | A reviewer can follow the README from a clean checkout and the live URL | D16 |
 
+## If the deadline is at risk
+
+Keep the live reviewer path, eight-week accounting and approval evidence first. Use these fallbacks in order, and record each one used in VERIFICATION.md.
+
+1. Use an owner-only server environment file if Parameter Store provisioning stalls.
+2. Build on EC2 if CI image publishing stalls and the host has enough memory.
+3. Take and restore one manual encrypted snapshot before automating daily snapshots.
+4. Preserve reviewer authentication and origin isolation. If the secret header is unavailable, keep the demo private until origin access is verified.
+5. Prioritize a verified binding rule with citations. Mark remaining rules as advisory and keep approval blocked wherever a binding rule is unresolved.
+
 ## Discrepancy register
 
 Found in the review on Dec 12 between the code, the docs and the brief. Each row is closed by the step shown.
