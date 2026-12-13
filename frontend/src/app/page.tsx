@@ -232,9 +232,10 @@ export default function Workbench() {
       {portfolio && <section id="planner-assistant" className="panel chat-panel" hidden={!assistant}>
         <div className="chat-heading"><h2>Planning assistant</h2><button onClick={() => setAssistant(false)}>Hide AI assistant</button></div>
         <PlannerChat snapshotId={portfolio.snapshotId} actions={actions} version={version.current}
-          onApply={(action, previewVersion) => {
+          onApply={(additions, previewVersion) => {
             if (previewVersion !== version.current) return;
-            const proposed = [...actions, action];
+            const proposed = [...actions, ...additions];
+            const action = additions[0];
             setSelected(action.sku!); setDc(action.toDc!); setSelectedIssue(null); setShowChanges(true);
             updateDraft(proposed);
             void simulate(proposed);

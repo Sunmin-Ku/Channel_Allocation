@@ -325,3 +325,18 @@ test("financial overview precedes product selection and weekly charges follow th
   await expect(page.getByRole("table", { name: "Planned weekly costs" }).getByRole("row")).toHaveCount(9);
   await expect(overview.getByRole("row", { name: /Net allocation savings/ })).not.toHaveText(/—\s*—/);
 });
+
+test("fulfillment transfer list applies together after planner confirmation", async ({ page }) => {
+  const action = { type: "TRANSFER", sku: "AP-RF01", fromDc: "West", toDc: "Northeast", mode: "Standard_LTL", week: 35, units: 10 };
+  const steps = [action, { ...action, week: 36 }].map(a => ({ action: a, arrivalWeek: a.week + 1, freight: 380 }));
+  await page.route("**/api/assistant", route => route.fulfill({ json: { answer: "Transfer plan", canAdd: true, steps } }));
+  await page.goto("/");
+  await page.getByRole("button", {name:"How can we reach 100% fulfillment?"}).click();
+  await page.getByText("View all 2 recommended transfers").click();
+  await expect(page.getByRole("table", {name:"Recommended transfers"}).getByRole("row")).toHaveCount(3);
+  await expect(page.locator("#results")).toHaveCount(0);
+  await page.getByRole("button", {name:"Add 2 transfers to draft"}).click();
+  await expect(page.locator("#results")).toBeVisible();
+  await expect(page.locator(".actions li")).toHaveCount(2);
+  await expect(page.getByRole("button", {name:"Add 2 transfers to draft"})).toHaveCount(0);
+});

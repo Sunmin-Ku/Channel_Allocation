@@ -4,7 +4,7 @@ An internal planning workbench for a US appliance manufacturer: inspect regional
 
 **Reviewer demo** — [Open the planner](https://d2hw8ks5ny3das.cloudfront.net/) or [inspect the portfolio API](https://d2hw8ks5ny3das.cloudfront.net/api/portfolio). Use the reviewer login supplied separately. The same login protects the page and API.
 
-**Ask across the portfolio.** In the planning assistant, select **How can we reach 100% fulfillment?** to see projected W34–W41 service and the earliest shortages across all warehouses. A product open in the workbench does not filter the conversation. Name a product or warehouse in your question to narrow the answer.
+**Ask across the portfolio.** In the planning assistant, select **How can we reach 100% fulfillment?** to preview additional transfers against the current draft. Expand the transfer list for quantities, routes, ship and arrival weeks, and freight. Java rechecks the combined plan, reports remaining shortages by week and identifies required finance sign-off. Choose **Add transfers to draft** to review the simulation. A product open in the workbench does not filter the conversation. Name a product or warehouse in your question to narrow the answer.
 
 **Explore a regional issue.** Select **Explore end-of-life stock** to see how many distinct discontinued products each warehouse holds. The assistant uses the baseline to explain shortages, storage costs and stock remaining at W41. You can ask about an individual region before trying any changes.
 
