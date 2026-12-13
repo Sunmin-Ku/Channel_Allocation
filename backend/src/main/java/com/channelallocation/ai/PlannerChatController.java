@@ -33,8 +33,8 @@ public class PlannerChatController {
     public record Request(@NotBlank String snapshotId, @NotBlank @Size(max=1600) String question,
                           @Size(max=64) String selectedSku, @NotNull @Size(max=6) List<@NotNull @Valid Turn> history,
                           @NotNull @Size(max=1000) List<@NotNull Action> actions) {}
-    public record Reply(String answer, Action scenario, boolean canAdd, List<PlanningService.TransferStep> steps) {
-        Reply(String answer, Action scenario, boolean canAdd) { this(answer, scenario, canAdd, List.of()); }
+    public record Reply(String answer, Action scenario, boolean canAdd, List<PlanningService.TransferStep> steps, List<Integer> removeIndices) {
+        Reply(String answer, Action scenario, boolean canAdd) { this(answer, scenario, canAdd, List.of(), List.of()); }
     }
 
     private final ObjectProvider<ChatModel> models;
@@ -65,6 +65,7 @@ public class PlannerChatController {
                     You help a planner across the entire W34–W41 portfolio. A product open in the UI never sets chat scope.
                     For retailer sales or sell-out history use compareRetailerWeeks. Pass an unqualified week as Wnn.
                     For a leadership summary, approval note or sign-off draft use draftApprovalNote.
+                    For comparing alternative fulfillment plans, optimizing full eight-week cost or finding the cheaper way to meet service, call reviewFulfillment.
                     For forecast fulfillment, fill rate, shortages, stock levels, or how to meet demand, call reviewFulfillment.
                     Use "all" for sku and region unless the user names a scope or clearly refers to one in a follow-up.
                     A new portfolio-wide question resets any earlier product or transfer scope.
@@ -147,15 +148,42 @@ public class PlannerChatController {
                                 .formatted(filled, demand, 100.0 * filled / demand, demand - filled);
                 String answer = "%s · %s · W34–W41%n%s W41 ending stock is %,d units."
                         .formatted(basis, scope, service, ending);
-                if (filled < demand) {
-                    var proposal = planning.planTransfers(request.actions(), simulation, rows);
+                if (!"VERIFIED".equals(simulation.ruleStatus())) {
+                    result = new Reply(answer + "\nResolve the operational rule checks before comparing transfer plans.", null, false);
+                    return result.answer();
+                }
+                if (filled < demand || !request.actions().isEmpty()) {
+                    var choice = planning.compareTransfers(request.actions(), simulation, rows);
+                    var best = choice.best();
+                    var proposal = best.plan();
                     var next = proposal.result();
                     var projected = next.planned();
                     var after = next.balances().stream()
                             .filter(b -> "all".equalsIgnoreCase(sku) || b.sku().equalsIgnoreCase(sku))
                             .filter(b -> "all".equalsIgnoreCase(region) || b.dc().equalsIgnoreCase(region)).toList();
                     long shortfall = after.stream().mapToLong(Balance::shortUnits).sum();
-                    answer += "\n\nTransfer plan for the earliest shortages across all eight weeks: "
+                    answer += "\n\nFeasible plans tested against this draft and rules v" + simulation.ruleVersion() + ":";
+                    for (var candidate : choice.candidates()) {
+                        var totals = candidate.plan().result().planned();
+                        answer += "\n%s: %d transfers, %,d units short in scope, $%,.2f freight, $%,.2f total cost."
+                                .formatted(candidate.name(), candidate.transferCount(), candidate.shortUnits(),
+                                        totals.costs().freight(), totals.totalCost());
+                    }
+                    answer += "\nRecommended: %s. Ranked by scoped fulfillment, then network fulfillment, then total W34–W41 cost.".formatted(best.name());
+                    var costs = projected.costs();
+                    for (var other : choice.candidates()) {
+                        var alternative = other.plan().result().planned();
+                        if (!other.name().equals("Freight-first") || other.shortUnits() != best.shortUnits()
+                                || alternative.fulfilledUnits() != projected.fulfilledUnits()
+                                || alternative.totalCost().compareTo(projected.totalCost()) <= 0) continue;
+                        var altCosts = alternative.costs();
+                        answer += "\nAt the same fulfillment this saves another $%,.2f over Freight-first. Holding plus overflow: $%,.2f versus $%,.2f."
+                                .formatted(alternative.totalCost().subtract(projected.totalCost()), costs.holding().add(costs.overflow()),
+                                        altCosts.holding().add(altCosts.overflow()));
+                    }
+                    answer += "\nEight-week cost breakdown: lost margin $%,.2f; OTIF penalties $%,.2f; freight $%,.2f; PO fees $%,.2f; holding $%,.2f; overflow $%,.2f."
+                            .formatted(costs.lostMargin(), costs.compliance(), costs.freight(), costs.poFees(), costs.holding(), costs.overflow());
+                    answer += "\n\nChanges to the current draft: "
                             + "%d additional transfers. Projected fulfillment: %,d of %,d units (%.2f%%); %,d still short."
                             .formatted(proposal.steps().size(), demand - shortfall, demand,
                                     100.0 * (demand - shortfall) / demand, shortfall);
@@ -165,15 +193,16 @@ public class PlannerChatController {
                         long left = after.stream().filter(b -> b.week() == w).mapToLong(Balance::shortUnits).sum();
                         if (before > 0 || left > 0) answer += "\nW%d: %,d short before → %,d after.".formatted(week, before, left);
                     }
-                    if (!proposal.steps().isEmpty()) {
-                        answer += "\nAdditional freight: $%,.2f. Network-wide eight-week cost: $%,.2f. Net savings versus doing nothing: $%,.2f."
+                    if (!proposal.steps().isEmpty() || !best.remove().isEmpty()) {
+                        answer += "\nFreight change versus current draft: $%,.2f. Network-wide eight-week cost: $%,.2f. Net savings versus doing nothing: $%,.2f."
                                 .formatted(projected.costs().freight().subtract(simulation.planned().costs().freight()),
                                         projected.totalCost(), next.netSavings());
                         for (var check : next.financeChecks()) answer += "\nW%d expedited spend $%,.2f requires sign-off (%s)."
                                 .formatted(check.week(), check.spend(), check.source());
                     }
                     if (shortfall > 0) answer += "\nThis transfer search did not close every gap. Review remaining shortages and eligible factory receipts.";
-                    result = new Reply(answer, null, !proposal.steps().isEmpty(), proposal.steps());
+                    if (!best.remove().isEmpty()) answer += "\nThe preview replaces " + best.remove().size() + " existing transfer lines. Review the removals before applying.";
+                    result = new Reply(answer, null, !proposal.steps().isEmpty() || !best.remove().isEmpty(), proposal.steps(), best.remove());
                     return result.answer();
                 }
                 if (demand > 0) {

@@ -109,18 +109,42 @@ class ApplicationIntegrationTest {
                 "AP-RF01", "West", "Northeast", "Standard_LTL", 34, 450, null);
         var draft = chat.chat(new PlannerChatController.Request(snapshot, question, null, List.of(), List.of(move)));
         var planned = planning.simulate(snapshot, 0, List.of(move)).planned();
-        assertThat(baseline.answer()).contains("Baseline · All products · all warehouses", "340,484 forecast units", "earliest shortages");
+        assertThat(baseline.answer()).contains("Baseline · All products · all warehouses", "340,484 forecast units", "Freight-first: 71 transfers", "$6,522,107.00", "Worked example: 38 transfers", "$6,478,667.00");
         assertThat(draft.answer()).contains("Current draft · All products", "%,d of %,d".formatted(planned.fulfilledUnits(), planned.demandUnits()));
         assertThat(draft.scenario()).isNull();
         assertThat(draft.canAdd()).isTrue();
         for (var reply : List.of(baseline, draft)) {
             var actions = new java.util.ArrayList<Action>();
-            if (reply == draft) actions.add(move);
+            if (reply == draft && !reply.removeIndices().contains(0)) actions.add(move);
             reply.steps().forEach(step -> actions.add(step.action()));
             var result = planning.simulate(snapshot, 0, actions);
             assertThat(result.planned().fulfilledUnits()).as(reply.answer()).isEqualTo(result.planned().demandUnits());
             assertThat(reply.answer()).contains("100.00%", "0 still short");
+            if (reply == baseline) assertThat(result.planned().totalCost()).isLessThanOrEqualTo(new java.math.BigDecimal("6478667"));
         }
+    }
+
+    @Test void alreadyFullFreightFirstDraftCanSwitchPlansAndKeepItsPurchaseOrder() {
+        var snapshot = data.snapshot().id();
+        var baseline = planning.simulate(snapshot, 0, List.of());
+        var alternatives = planning.compareTransfers(List.of(), baseline, baseline.balances());
+        var old = alternatives.candidates().stream().filter(c -> c.name().equals("Freight-first")).findFirst().orElseThrow();
+        var draft = new java.util.ArrayList<Action>();
+        var po = new Action(ActionType.DEFER, null, null, null, null, null, 1, "PO-2026-14022");
+        draft.add(po);
+        old.plan().steps().forEach(s -> draft.add(s.action()));
+        var current = planning.simulate(snapshot, 0, draft);
+        var comparison = planning.compareTransfers(draft, current, current.balances());
+        var best = comparison.best();
+        assertThat(comparison.candidates()).anyMatch(c -> !c.remove().isEmpty());
+        assertThat(best.remove()).doesNotContain(0);
+        var revised = new java.util.ArrayList<Action>();
+        for (int i=0; i<draft.size(); i++) if (!best.remove().contains(i)) revised.add(draft.get(i));
+        best.plan().steps().forEach(s -> revised.add(s.action()));
+        var replay = planning.simulate(snapshot, 0, revised).planned();
+        assertThat(replay.totalCost()).isEqualByComparingTo(best.plan().result().planned().totalCost())
+                .isLessThan(current.planned().totalCost());
+        assertThat(replay.fulfilledUnits()).isEqualTo(replay.demandUnits());
     }
 
     @Test void namedLockReplacementNarrowsOnlyTheReplacedMessage() {

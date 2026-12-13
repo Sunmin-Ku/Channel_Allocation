@@ -20,12 +20,17 @@ public class PlanningService {
     private final SimulationEngine engine=new SimulationEngine();
     private final String backendVersion;
     private final RuleRepository rules;
+    private record WorkedExample(String snapshotId, List<Action> actions) {}
+    private final WorkedExample example;
     private record Context(OperationalPolicy policy,Result baseline) {}
     private volatile Context cached;
 
-    public PlanningService(DataService data, RuleRepository rules) throws IOException {
+    public PlanningService(DataService data, RuleRepository rules, tools.jackson.databind.ObjectMapper json) throws IOException {
         this.data=data;
         this.rules=rules;
+        try (var input = new ClassPathResource("plans/full-service-example.json").getInputStream()) {
+            example = json.readValue(input, WorkedExample.class);
+        }
         var build = new Properties();
         try (var input = new ClassPathResource("META-INF/workbench-version.properties").getInputStream()) {
             build.load(input);
@@ -133,11 +138,100 @@ public class PlanningService {
     public record TransferStep(Action action, int arrivalWeek, BigDecimal freight) {}
     public record FulfillmentPlan(List<TransferStep> steps, Comparison result) {}
 
-    /** Cover chronological shortages with surplus that the donor can spare through W41. */
-    public FulfillmentPlan planTransfers(List<Action> draft, Comparison start, List<Balance> scopedRows) {
+    public record Candidate(String name, FulfillmentPlan plan, List<Integer> remove, long shortUnits, long transferCount) {}
+    public record PlanChoice(Candidate best, List<Candidate> candidates) {}
+
+    public PlanChoice compareTransfers(List<Action> draft, Comparison start, List<Balance> rows) {
         var c = context();
-        if (c.policy.version != start.ruleVersion() || !"VERIFIED".equals(start.ruleStatus()))
-            return new FulfillmentPlan(List.of(), start);
+        var scopes = new HashSet<Key>();
+        rows.forEach(b -> scopes.add(new Key(b.sku(), b.dc(), b.week())));
+        var candidates = new ArrayList<Candidate>();
+        candidates.add(score("Current draft", new FulfillmentPlan(List.of(), start), List.of(), draft, scopes));
+        if (c.policy.version == start.ruleVersion() && "VERIFIED".equals(start.ruleStatus())) {
+            candidates.add(score("Freight-first", buildTransfers(draft, start, rows, c, false), List.of(), draft, scopes));
+            candidates.add(score("Earlier standard replenishment", buildTransfers(draft, start, rows, c, true), List.of(), draft, scopes));
+            if (example.snapshotId().equals(start.snapshotId())) {
+                var scoped = example.actions().stream().filter(a -> scopes.contains(new Key(a.sku(), a.toDc(), a.week()))).toList();
+                if (!scoped.isEmpty()) {
+                    addExampleCandidate(candidates, scoped, draft, start, scopes, c, false);
+                    addExampleCandidate(candidates, scoped, draft, start, scopes, c, true);
+                }
+            }
+        }
+        var ranking = Comparator.comparingLong(Candidate::shortUnits)
+                .thenComparing(Comparator.comparingLong((Candidate x) -> x.plan().result().planned().fulfilledUnits()).reversed())
+                .thenComparing(x -> x.plan().result().planned().totalCost())
+                .thenComparingLong(Candidate::transferCount).thenComparingInt(x -> x.remove().size());
+        return new PlanChoice(Collections.min(candidates, ranking), candidates);
+    }
+
+    private Candidate score(String name, FulfillmentPlan plan, List<Integer> remove, List<Action> draft, Set<Key> scopes) {
+        long missing = plan.result().balances().stream().filter(b -> scopes.contains(new Key(b.sku(), b.dc(), b.week())))
+                .mapToLong(Balance::shortUnits).sum();
+        long count = draft.stream().filter(a -> a.type() == ActionType.TRANSFER).count() - remove.size() + plan.steps().size();
+        return new Candidate(name, plan, List.copyOf(remove), missing, count);
+    }
+
+    private void addExampleCandidate(List<Candidate> candidates, List<Action> template, List<Action> draft,
+                                     Comparison start, Set<Key> scopes, Context c, boolean replace) {
+        // Match shipments by route/week/SKU. PO adjustments and unrelated transfers stay in every candidate.
+        record Shipment(String sku, String from, String to, String mode, int week) {
+            Shipment(Action a) { this(a.sku(), a.fromDc(), a.toDc(), a.mode(), a.week()); }
+        }
+        var needs = new LinkedHashMap<Shipment,Integer>();
+        var destinations = new HashSet<Map.Entry<String,String>>();
+        for (var a : template) {
+            needs.merge(new Shipment(a), a.units(), Integer::sum);
+            destinations.add(Map.entry(a.sku(), a.toDc()));
+        }
+        var kept = new ArrayList<Action>();
+        var remove = new ArrayList<Integer>();
+        for (int i = 0; i < draft.size(); i++) {
+            var a = draft.get(i);
+            if (a.type() == ActionType.TRANSFER && destinations.contains(Map.entry(a.sku(), a.toDc()))) {
+                var key = new Shipment(a);
+                int needed = needs.getOrDefault(key, 0);
+                if (replace && a.units() > needed) { remove.add(i); continue; }
+                needs.put(key, Math.max(0, needed - a.units()));
+            }
+            kept.add(a);
+        }
+        if (replace && remove.isEmpty()) return;
+        var steps = new ArrayList<TransferStep>();
+        needs.forEach((key, units) -> {
+            if (units == 0) return;
+            var rate = data.snapshot().rates().get(new Lane(key.from(), key.to(), key.mode()));
+            var a = new Action(ActionType.TRANSFER, key.sku(), key.from(), key.to(), key.mode(), key.week(), units, null);
+            kept.add(a);
+            steps.add(new TransferStep(a, key.week() + rate.lag(), rate.freight().multiply(BigDecimal.valueOf(units))));
+        });
+        if (kept.size() > 1000 || (steps.isEmpty() && remove.isEmpty())) return;
+        try {
+            var result = simulate(start.snapshotId(), 0, kept, c);
+            // A PO edit or earlier transfer can leave different gaps than the worked example.
+            var residuals = result.balances().stream().filter(b -> b.shortUnits() > 0
+                    && scopes.contains(new Key(b.sku(), b.dc(), b.week()))).toList();
+            if (!residuals.isEmpty()) {
+                var repair = buildTransfers(kept, result, residuals, c, false);
+                steps.addAll(repair.steps());
+                result = repair.result();
+            }
+            var beforeOutside = new HashMap<Key,Integer>();
+            for (var b : start.balances()) {
+                var key = new Key(b.sku(), b.dc(), b.week());
+                if (!scopes.contains(key)) beforeOutside.put(key, b.shortUnits());
+            }
+            if (result.balances().stream().anyMatch(b -> b.shortUnits() >
+                    beforeOutside.getOrDefault(new Key(b.sku(), b.dc(), b.week()), Integer.MAX_VALUE))) return;
+            candidates.add(score(replace ? "Worked example (revise listed transfers)" : "Worked example",
+                    new FulfillmentPlan(List.copyOf(steps), result), remove, draft, scopes));
+        } catch (com.channelallocation.simulation.PlanValidationException infeasible) {
+            // A changed draft or rule set can invalidate the historical example.
+        }
+    }
+
+    /** Cover chronological shortages with surplus that the donor can spare through W41. */
+    private FulfillmentPlan buildTransfers(List<Action> draft, Comparison start, List<Balance> scopedRows, Context c, boolean batch) {
         var actions = new ArrayList<>(draft);
         var steps = new ArrayList<TransferStep>();
         var current = start;
@@ -147,7 +241,11 @@ public class PlanningService {
                 .sorted(Comparator.comparingInt(Balance::week).thenComparing(Balance::sku).thenComparing(Balance::dc)).toList();
         int attempts = 0;
         for (var gap : shortages) {
-            int remaining = gap.shortUnits();
+            var destination = current.balances().stream().filter(b -> b.sku().equals(gap.sku())
+                    && b.dc().equals(gap.dc()) && b.week() >= gap.week()).toList();
+            int remaining = destination.stream().filter(b -> b.week() == gap.week()).findFirst().orElseThrow().shortUnits();
+            if (remaining == 0) continue;
+            int future = batch ? destination.stream().filter(b -> b.week() > gap.week()).mapToInt(Balance::shortUnits).sum() : 0;
             for (var rate : rates) {
                 if (remaining == 0 || actions.size() >= 1000) break;
                 int ship = gap.week() - rate.lag();
@@ -159,7 +257,7 @@ public class PlanningService {
                         .orElse(Integer.MAX_VALUE);
                 long booked = actions.stream().filter(a -> a.type() == ActionType.TRANSFER && a.week() == ship
                         && lane.equals(new Lane(a.fromDc(), a.toDc(), a.mode()))).mapToLong(Action::units).sum();
-                int units = (int)Math.min(Math.min(remaining, surplus), cap - booked);
+                int units = (int)Math.min(Math.min(remaining + (rate.lag() > 0 ? future : 0), surplus), cap - booked);
                 if (units <= 0) continue;
                 var move = new Action(ActionType.TRANSFER, gap.sku(), rate.fromDc(), gap.dc(), rate.mode(), ship, units, null);
                 if (++attempts > 160) return new FulfillmentPlan(List.copyOf(steps), current);
@@ -171,7 +269,8 @@ public class PlanningService {
                     actions.add(move);
                     steps.add(new TransferStep(move, gap.week(), rate.freight().multiply(BigDecimal.valueOf(units))));
                     current = next;
-                    remaining -= units;
+                    future -= Math.max(0, units - remaining);
+                    remaining = Math.max(0, remaining - units);
                 } catch (com.channelallocation.simulation.PlanValidationException unavailable) {
                     // Try the next route if the combined plan violates a capacity or inventory rule.
                 }
