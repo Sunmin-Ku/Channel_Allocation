@@ -229,3 +229,8 @@ main { max-width: 1600px; }
 .approval-panel form { max-width: 56ch; }
 .approval-panel textarea, .assistant textarea { width: 100%; min-height: 70px; font: inherit; }
 .rule-result { white-space: pre-line; overflow-wrap: anywhere; }
+
+.promotion-risks { padding: 14px 20px; border-inline-start: 4px solid #ac6416; background: #fff8ed; }
+.promotion-risks h3, .promotion-risks p { margin: 0 0 6px; }
+.promotion-risks button { display: block; max-width: 100%; text-align: start; margin-block: 4px; }
+.waterfall tr:focus { outline: 2px solid var(--primary); outline-offset: -2px; background: var(--select); }

@@ -67,7 +67,10 @@ public class OperationalExtractor {
         var result = models.getObject().call(new Prompt(List.of(new SystemMessage(INSTRUCTIONS),new UserMessage(normalize(body))),options)).getResult();
         if (result == null || !"end_turn".equalsIgnoreCase(result.getMetadata().getFinishReason()))
             throw new IllegalStateException("Incomplete operational extraction.");
-        var out = json.readValue(result.getOutput().getText(), Extraction.class);
+        return validate(body, json.readValue(result.getOutput().getText(), Extraction.class));
+    }
+
+    public static Extraction validate(String body, Extraction out) {
         for (var rule : out.rules()) {
             if (rule.quote()==null || rule.quote().isBlank() || !normalize(body).contains(rule.quote()))
                 throw new IllegalStateException("Operational extraction has an unsupported citation.");

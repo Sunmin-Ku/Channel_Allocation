@@ -358,3 +358,36 @@ test("plan comparison lists removals and replaces only confirmed transfers", asy
   await expect(page.locator(".actions li")).toHaveCount(1);
   await expect(page.locator(".actions li")).toContainText("15 units");
 });
+
+test("zero-grace alert follows simulated shortage and opens the relevant week", async ({ page }) => {
+  await page.goto("/");
+  const risks = page.getByRole("region", { name: "Zero-grace promotion shortages" });
+  const hero = (units: number) => risks.getByRole("button", {
+    name: `AP-RF01 · Northeast · W35 · ${units} units short · Front-Page Hero`, exact: true
+  });
+  async function openRisk(units: number) {
+    const button = hero(units);
+    if (!(await button.isVisible())) await risks.locator("summary").click();
+    await button.click();
+  }
+  await expect(risks).toBeVisible();
+  await openRisk(180);
+  await expect(page.locator("#baseline-week-35")).toBeFocused();
+  await expect(page.getByRole("button", { name: "Northeast", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByLabel("From", { exact: true }).selectOption("West");
+  await page.getByLabel("To", { exact: true }).selectOption("Northeast");
+  await page.getByLabel("Mode", { exact: true }).selectOption("Standard_LTL");
+  await page.getByLabel("Ship week").selectOption("34");
+  const quantity = page.getByLabel("Quantity", { exact: true });
+  await quantity.fill("150");
+  await page.getByRole("button", { name: "Add adjustment" }).click();
+  await page.getByRole("button", { name: "Simulate changes" }).click();
+  await expect(risks).toContainText("Simulated plan");
+  await openRisk(30);
+  await expect(page.locator("#planned-week-35")).toBeFocused();
+  await quantity.fill("30");
+  await page.getByRole("button", { name: "Add adjustment" }).click();
+  await page.getByRole("button", { name: "Simulate changes" }).click();
+  await expect(page.getByText("Simulation current", {exact: true})).toBeVisible();
+  await expect(risks.getByRole("button", { name: /AP-RF01 · Northeast · W35/, includeHidden: true })).toHaveCount(0);
+});

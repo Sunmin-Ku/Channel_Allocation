@@ -21,7 +21,12 @@ public final class Model {
                            Map<Key, WeekInput> weeks, Map<String, Po> pos, Map<Lane, Rate> rates,
                            List<Map<String, String>> history, List<Map<String, String>> promos,
                            List<Map<String, String>> messages, List<SourceRow> sources,
-                           Map<String, String> hashes, Map<String, Integer> counts) {}
+                           Map<String, String> hashes, Map<String, Integer> counts) {
+        public List<Integer> promotionWeeks() {
+            return promos.stream().map(row -> row.get("week")).distinct()
+                    .map(week -> Integer.parseInt(week.substring(1))).sorted().toList();
+        }
+    }
 
     public enum ActionType { TRANSFER, PULL_FORWARD, DEFER }
     public record Action(ActionType type, String sku, String fromDc, String toDc, String mode,

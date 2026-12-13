@@ -9,6 +9,8 @@ import jakarta.annotation.PostConstruct;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.slf4j.LoggerFactory;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 import java.time.Instant;
@@ -26,6 +28,7 @@ public class RuleRepository {
     private final ObjectMapper json;
     private final Semaphore slots=new Semaphore(2);
     private volatile OperationalPolicy cached;
+    private Map<String, Extraction> packaged = Map.of();
     public RuleRepository(JdbcTemplate db,TransactionTemplate tx,DataService data,OperationalExtractor extractor,ObjectMapper json){
         this.db=db;this.tx=tx;this.data=data;this.extractor=extractor;this.json=json;
     }
@@ -35,19 +38,65 @@ public class RuleRepository {
         try(var in=new ClassPathResource("rules/operations.json").getInputStream()){
             bundle=json.readValue(in,Bundle.class);
         }
+        if (bundle.model().equals(OperationalExtractor.MODEL) && bundle.version().equals(OperationalExtractor.VERSION))
+            packaged = bundle.byBody();
         tx.executeWithoutResult(ignored->{
             db.queryForObject("SELECT snapshot_id FROM data_snapshot WHERE snapshot_id=? FOR UPDATE",String.class,snapshot());
             if(!db.queryForList("SELECT revision FROM rule_head WHERE snapshot_id=?",Long.class,snapshot()).isEmpty()) return;
-            boolean ready=bundle.messageHash().equals(data.snapshot().hashes().get("ops_comms_240.jsonl"))
-                    && bundle.model().equals(OperationalExtractor.MODEL) && bundle.version().equals(OperationalExtractor.VERSION);
-            db.update("INSERT INTO rule_head VALUES (?,?)",snapshot(),ready?1:0);
-            if(!ready)return;
-            for(var m:data.snapshot().messages()){
-                String body=m.get("body"),hash=OperationalExtractor.hash(body);
-                var extraction=Objects.requireNonNull(bundle.byBody().get(hash),"Incomplete starter extraction");
-                cache(hash,extraction);
-                insert(m.get("msg_id"),Instant.parse(m.get("timestamp")),body,hash,1);
+            db.update("INSERT INTO rule_head VALUES (?,0)", snapshot());
+            if (!packaged.isEmpty() && bundle.messageHash().equals(data.snapshot().hashes().get("ops_comms_240.jsonl"))) {
+                for (var body : distinctBodies().entrySet()) {
+                    cache(body.getKey(), OperationalExtractor.validate(body.getValue(), packaged.get(body.getKey())));
+                }
+                activateStarter();
             }
+        });
+    }
+
+    private Map<String, String> distinctBodies() {
+        var bodies = new LinkedHashMap<String, String>();
+        for (var message : data.snapshot().messages()) {
+            String body = message.get("body");
+            bodies.putIfAbsent(OperationalExtractor.hash(body), body);
+        }
+        return bodies;
+    }
+
+    // The caller holds the head lock. IDs and timestamps come from this import, even for reused text.
+    private void activateStarter() {
+        for (var message : data.snapshot().messages()) {
+            String body = message.get("body");
+            insert(message.get("msg_id"), Instant.parse(message.get("timestamp")), body, OperationalExtractor.hash(body), 1);
+        }
+        db.update("UPDATE rule_head SET revision=1 WHERE snapshot_id=?", snapshot());
+    }
+
+    @Scheduled(fixedDelayString="${workbench.starter-retry-delay:PT5M}", initialDelayString="${workbench.starter-initial-delay:PT1S}")
+    public void recoverStarter() {
+        if (db.queryForObject("SELECT revision FROM rule_head WHERE snapshot_id=?", Long.class, snapshot()) != 0) return;
+        for (var entry : distinctBodies().entrySet()) {
+            String hash = entry.getKey(), body = entry.getValue();
+            try {
+                var saved = find(hash);
+                if (saved.isPresent()) {
+                    OperationalExtractor.validate(body, saved.get());
+                    continue;
+                }
+                var result = packaged.containsKey(hash) ? packaged.get(hash) : extractor.extract(body);
+                OperationalExtractor.validate(body, result);
+                tx.executeWithoutResult(ignored -> {
+                    lockVersion();
+                    cache(hash, result);
+                });
+            } catch (RuntimeException e) {
+                LoggerFactory.getLogger(RuleRepository.class).warn(
+                        "Starter extraction pending for snapshot {} and body {} ({}). Will retry.",
+                        snapshot(), hash, e.getClass().getSimpleName());
+                return;
+            }
+        }
+        tx.executeWithoutResult(ignored -> {
+            if (lockVersion() == 0) activateStarter();
         });
     }
     private void cache(String hash,Extraction extraction){

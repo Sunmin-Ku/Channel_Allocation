@@ -112,7 +112,7 @@ public final class StarterDataLoader {
             if(!text(r,"edi_feed_status").equals("MISSING_FEED")) integer(r,"sell_out_units");
         }
         var promos=files.get("promo_calendar_8w.csv");var promoIds=new HashSet<String>();
-        for(var r:promos){refs(skus,dcs,text(r,"sku"),text(r,"dc"));week(r,"week");require(promoIds.add(text(r,"promo_id")),"Duplicate promotion ID");}
+        for(var r:promos){refs(skus,dcs,text(r,"sku"),text(r,"dc"));week(r,"week");bool(r,"zero_grace_otif");text(r,"placement_tier");require(promoIds.add(text(r,"promo_id")),"Duplicate promotion ID");}
         String id=hash(json.writeValueAsBytes(hashes));
         return new Snapshot(id,Map.copyOf(skus),Map.copyOf(dcs),Map.copyOf(weeks),Map.copyOf(pos),Map.copyOf(rates),
                 history,promos,List.copyOf(messages),List.copyOf(sources),Map.copyOf(hashes),Map.copyOf(counts));

@@ -41,13 +41,15 @@ public class PlanningService {
     }
     private String status(OperationalPolicy p){return p.version==0?"PENDING_EXTRACTION":p.conflicts().isEmpty()?"VERIFIED":"CONFLICT";}
     private List<String> warnings(OperationalPolicy p){
+        if (p.version == 0) return List.of("Starter message review is pending. Simulations are provisional until the complete rule set is available. Approval is blocked.");
         return p.conflicts().isEmpty()?List.of():List.of("Unresolved rule conflicts: "+String.join(", ",p.conflicts()));
     }
+    public record PromotionRisk(String promoId, String sku, String dc, int week, int shortUnits, String placement) {}
     public record Summary(Costs costs,BigDecimal totalCost,BigDecimal fillRate,long demandUnits,long fulfilledUnits,
-                          int stockoutDcWeeks,int overflowDcWeeks,int terminalInTransitUnits,int deferredUnits,List<RegionalExposure> regions) {}
+                          int stockoutDcWeeks,int overflowDcWeeks,int terminalInTransitUnits,int deferredUnits,List<RegionalExposure> regions,List<PromotionRisk> promotionRisks) {}
     public record Product(Sku sku,BigDecimal totalCost,int shortUnits,int shortageWeeks,int overflowWeeks,List<RegionalExposure> regions) {}
     public record Portfolio(String snapshotId,String engineVersion,String backendVersion,String ruleStatus,Summary baseline,List<Product> products,
-                            List<String> dcs,Map<String,Integer> sourceCounts,List<String> warnings) {}
+                            List<String> dcs,List<Integer> promotionWeeks,Map<String,Integer> sourceCounts,List<String> warnings) {}
     public record HistorySummary(String dc,int observations,int validSellOutWeeks,BigDecimal averageSellOut,
                                  BigDecimal recentSixWeekAverageSellOut,int recentValidWeeks) {}
     public record Detail(Sku sku,List<Balance> balances,List<Po> purchaseOrders,List<Map<String,String>> history,
@@ -60,7 +62,25 @@ public class PlanningService {
         var regions = regionalExposure(result.balances());
         return new Summary(result.costs(), result.totalCost(), result.fillRate(), result.demandUnits(),
                 result.fulfilledUnits(), result.stockoutDcWeeks(), result.overflowDcWeeks(),
-                result.terminalInTransitUnits(), result.deferredUnits(), regions);
+                result.terminalInTransitUnits(), result.deferredUnits(), regions, promotionRisks(result.balances()));
+    }
+
+    private List<PromotionRisk> promotionRisks(List<Balance> balances) {
+        var shortages = new HashMap<Key, Integer>();
+        for (var row : balances) {
+            if (row.shortUnits() > 0) shortages.put(new Key(row.sku(), row.dc(), row.week()), row.shortUnits());
+        }
+        var risks = new ArrayList<PromotionRisk>();
+        for (var promo : data.snapshot().promos()) {
+            if (!Boolean.parseBoolean(promo.get("zero_grace_otif"))) continue;
+            var key = new Key(promo.get("sku"), promo.get("dc"), Integer.parseInt(promo.get("week").substring(1)));
+            var shortage = shortages.get(key);
+            if (shortage != null) risks.add(new PromotionRisk(promo.get("promo_id"), key.sku(), key.dc(),
+                    key.week(), shortage, promo.get("placement_tier")));
+        }
+        risks.sort(Comparator.comparingInt(PromotionRisk::week).thenComparing(PromotionRisk::dc)
+                .thenComparing(PromotionRisk::sku).thenComparing(PromotionRisk::promoId));
+        return List.copyOf(risks);
     }
 
     private List<RegionalExposure> regionalExposure(List<Balance> balances) {
@@ -101,7 +121,7 @@ public class PlanningService {
             return new Product(s,rows.stream().map(b->b.costs().total()).reduce(BigDecimal.ZERO,BigDecimal::add),rows.stream().mapToInt(Balance::shortUnits).sum(),
                     (int)rows.stream().filter(b->b.shortUnits()>0).count(),(int)rows.stream().filter(b->b.overflowUnits().signum()>0).count(),regionalExposure(rows));
         }).sorted(Comparator.comparing(Product::totalCost).reversed().thenComparing(p->p.sku().id())).toList();
-        return new Portfolio(data.snapshot().id(),SimulationEngine.VERSION,backendVersion,status(c.policy),summary(baseline),products,new TreeSet<>(data.snapshot().dcs().keySet()).stream().toList(),data.snapshot().counts(),warnings(c.policy));
+        return new Portfolio(data.snapshot().id(),SimulationEngine.VERSION,backendVersion,status(c.policy),summary(baseline),products,new TreeSet<>(data.snapshot().dcs().keySet()).stream().toList(),data.snapshot().promotionWeeks(),data.snapshot().counts(),warnings(c.policy));
     }
     public Detail detail(String sku){
         Sku item=data.snapshot().skus().get(sku);if(item==null)throw new NoSuchElementException("Unknown SKU");

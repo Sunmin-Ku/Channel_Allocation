@@ -74,6 +74,7 @@ public final class SimulationEngine {
         averages.replaceAll((k,v)->v.divide(BigDecimal.valueOf(8)));
         var last=new HashMap<ItemDc,Integer>();var balances=new ArrayList<Balance>();
         var skuIds=new TreeSet<>(snapshot.skus().keySet());var dcIds=new TreeSet<>(snapshot.dcs().keySet());
+        var promoWeeks = snapshot.promotionWeeks();
         for(int week=34;week<=41;week++) {
             var weekRows=new ArrayList<Balance>();
             for(String skuId:skuIds)for(String dcId:dcIds){
@@ -98,7 +99,7 @@ public final class SimulationEngine {
             for(Balance r:weekRows){
                 Dc dc=snapshot.dcs().get(r.dc());long demand=demandByDc.get(r.dc());
                 boolean breach=BigDecimal.valueOf(fulfilledByDc.get(r.dc())).compareTo(dc.sla().multiply(BigDecimal.valueOf(demand)))<0;
-                BigDecimal multiplier=Set.of(35,36,39,40).contains(week)?dc.promoMultiplier():BigDecimal.ONE;
+                BigDecimal multiplier=promoWeeks.contains(week)?dc.promoMultiplier():BigDecimal.ONE;
                 balances.add(r.penalty(breach?dc.penalty().multiply(multiplier).multiply(BigDecimal.valueOf(r.shortUnits())):ZERO));
             }
         }

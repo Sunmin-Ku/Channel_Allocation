@@ -17,7 +17,7 @@ class SimulationEngineTest {
         for(int w=34;w<=41;w++)for(String dc:dcs.keySet())weeks.put(new Key(sku.id(),dc,w),new WeekInput(sku.id(),dc,w,w==34?(dc.equals("West")?100:10):0,30,w==34?0:30));
         var rates=new HashMap<Lane,Rate>();
         for(String from:dcs.keySet())for(String to:dcs.keySet())if(!from.equals(to))for(String mode:List.of("Standard_LTL","Expedited_Team"))rates.put(new Lane(from,to,mode),new Rate(from,to,mode,mode.equals("Standard_LTL")?1:0,n(mode.equals("Standard_LTL")?"4":"10")));
-        return new Snapshot("fixture",Map.of(sku.id(),sku),dcs,weeks,Map.of(),rates,List.of(),List.of(),List.of(),List.of(),Map.of(),Map.of());
+        return new Snapshot("fixture",Map.of(sku.id(),sku),dcs,weeks,Map.of(),rates,List.of(),List.of(Map.of("week", "W35")),List.of(),List.of(),Map.of(),Map.of());
     }
     static Action transfer(int week,int units,String mode){return new Action(ActionType.TRANSFER,"FRIDGE","West","Northeast",mode,week,units,null);}
     @Test void expeditedTransferReproducesHandCalculatedEightWeekExample(){
