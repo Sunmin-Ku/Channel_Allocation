@@ -186,3 +186,20 @@ main { max-width: 1600px; }
 .product-table thead th { position: sticky; top: 0; z-index: 3; background: #f8faf9; }
 .product-table thead th:first-child,
 .product-table thead th.product-action { top: 0; z-index: 4; }
+
+.outcome-summary { margin: 0 0 16px; font-size: 16px; font-weight: 600; color: var(--primary); }
+.review-existing { font-size: 13px; }
+@media(max-width:600px) {
+  .planning-grid .product-table { max-height: 520px; overflow-y: auto; }
+  .product-table table { display: block; min-width: 0; }
+  .product-table thead { display: none; }
+  .product-table tbody { display: block; }
+  .product-table tr { display: block; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+  .product-table td, .product-table td:first-child, .product-table td.product-action { display: block; position: static; width: auto; min-width: 0; max-width: none; border: 0; padding: 4px 0; background: transparent; text-align: left; }
+  .product-table td[data-label] { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 12px; text-align: right; }
+  .product-table td[data-label]::before { content: attr(data-label); text-align: left; color: var(--muted); }
+  .product-table td[data-label] small { grid-column: 2; }
+  .product-table td.product-action { padding-top: 12px; }
+  .product-table .choose-product { width: 100%; min-height: 44px; text-align: center; }
+  #portfolio-scroll-hint { display: none; }
+}

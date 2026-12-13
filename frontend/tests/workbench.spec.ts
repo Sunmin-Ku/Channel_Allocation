@@ -180,7 +180,7 @@ test("product and select headers stay above frozen columns while scrolling", asy
   await page.goto("/");
   await expect(page.getByText("120 of 120 products")).toBeVisible();
   const table = page.locator(".product-table");
-  for (const width of [1440, 390]) {
+  for (const width of [1440, 768]) {
     await page.setViewportSize({ width, height: 900 });
     await table.scrollIntoViewIfNeeded();
     await table.evaluate(el => { el.scrollTop = 800; el.scrollLeft = 240; });
@@ -195,4 +195,37 @@ test("product and select headers stay above frozen columns while scrolling", asy
       })).toBe(true);
     }
   }
+});
+
+test("mobile products are readable cards and existing plans remain reviewable", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Choose AP-RF01", exact: true }).click();
+  await page.getByRole("button", { name: "Add adjustment", exact: true }).click();
+  await page.getByRole("button", { name: "Simulate changes", exact: true }).click();
+  await expect(page.locator(".outcome-summary")).toContainText("estimated savings");
+  await page.getByRole("button", { name: "Choose AP-LA01", exact: true }).click();
+  await expect(page.locator("#results")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save plan", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Review existing changes (1)", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save plan", exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const table = page.locator(".product-table");
+  expect(await table.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expect(table.locator("tbody tr").first().locator('[data-label="Demand shortfall (units)"]')).toBeVisible();
+});
+
+test("purchase orders require explicit choice and explain the chosen action", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Northeast demand shortfall:/ }).click();
+  await page.getByRole("button", { name: "Choose AP-RF01", exact: true }).click();
+  await page.getByLabel("Action", { exact: true }).selectOption("DEFER");
+  const po = page.getByLabel("Purchase order", { exact: true });
+  await expect(po).toHaveValue("");
+  await expect(po.locator("optgroup").first()).toHaveAttribute("label", "Northeast · selected region");
+  await expect(page.locator(".action-help")).toContainText("does not cancel the order");
+  await page.getByRole("button", { name: "Add adjustment", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Proposed changes", exact: true })).toHaveCount(0);
+  await page.getByLabel("Action", { exact: true }).selectOption("PULL_FORWARD");
+  await expect(po).toHaveValue("");
+  await expect(page.locator(".action-help")).toContainText("one week earlier");
 });
