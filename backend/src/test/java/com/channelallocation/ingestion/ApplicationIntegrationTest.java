@@ -53,6 +53,7 @@ class ApplicationIntegrationTest {
             for (var region : product.regions()) {
                 var first = detail.balances().stream().filter(r -> r.dc().equals(region.dc()))
                         .min(java.util.Comparator.comparingInt(r -> r.week())).orElseThrow();
+                assertThat(region.stockOnHand()).isEqualTo(first.opening());
                 assertThat(region.eolProducts()).isEqualTo(product.sku().lifecycle().equals("EOL") && first.opening() > 0 ? 1L : 0L);
             }
         }
