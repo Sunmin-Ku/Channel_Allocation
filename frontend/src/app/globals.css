@@ -222,3 +222,9 @@ main { max-width: 1600px; }
 #planner-question { scroll-margin-top: 80px; }
 
 .exchange p { white-space: pre-line; }
+
+.approval-panel { padding: 20px; margin-block: 16px; }
+.approval-panel form, .assistant form { display: grid; gap: 10px; }
+.approval-panel form { max-width: 56ch; }
+.approval-panel textarea, .assistant textarea { width: 100%; min-height: 70px; font: inherit; }
+.rule-result { white-space: pre-line; overflow-wrap: anywhere; }

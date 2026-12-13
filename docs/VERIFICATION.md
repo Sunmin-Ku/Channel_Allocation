@@ -1,5 +1,18 @@
 # Verification record
 
+## Submission checks on December 13
+
+| Check | Evidence |
+|---|---|
+| Live structured extraction | Spring Boot 4, Spring AI 2.x and Sonnet 5.5 at high effort returned schema-valid results with adaptive thinking. Both extractors omit temperature, top-p and top-k. The synthetic quote test verifies the response against the input. |
+| Starter coverage | 240 source messages, 44 distinct normalized bodies and 44 live extractions. The release bundle is keyed by the message file hash, model and prompt version. Every extracted quote was checked against its source body. |
+| Unseen revision | An isolated live test published a W35 limit of 600 followed by a named revision to 700. Java rejected 651 with the first citation and accepted it with the second. |
+| Financial integrity | A West overflow revision increased baseline and draft costs. The earlier approval retained its original amounts. Stale submissions and conflicting request-ID reuse were rejected. |
+| Reviewer workflow | All 14 Playwright tests passed locally. The ledger test required sign-off for $36,900 expedited freight, approved one saved version, and reopened its record and fee in a fresh session. |
+| EC2 configuration | SSM reported the running backend provider as `anthropic`, key present, `curl` present and starter data present. No credential values were collected. |
+
+To regenerate extraction for a changed starter feed, configure the server-side Anthropic key, set `OPS_EXPORT_DIR` to a new absolute output directory and run `mvn -f backend/pom.xml -Dtest=ExportOperationalRulesTest test`. The exporter reuses completed body files if interrupted. Review the resulting `operations.json` before packaging it in `backend/src/main/resources/rules/`.
+
 ## Transfer conversation on localhost
 
 The local walkthrough starts with an empty draft. The planner asks about 651 units of AP-RF01 from West to Northeast by standard freight, changes the ship week, then asks about savings.
@@ -62,7 +75,7 @@ Deployed source `b43afa2` through a passing [GitHub Actions run](https://github.
 | AI | A real browser requested a review of MSG-168 through CloudFront and displayed the source citation returned by Sonnet 5.5 at high effort. The API validates the quoted excerpt against the stored message. |
 | Startup | During the first launch the page served before Java had finished importing data. Compose now gates frontend startup on Java’s health endpoint. |
 
-### Outstanding
+### Outstanding at the first release
 
 Full operational extraction and supersession, binding rules in the simulation, physical-capacity and promotion guardrails, sign-off and idempotent approval, tool-grounded streaming copilot, snapshot restore and independent reviewer walkthrough remain open. The deployed path verifies message review and draft persistence. Projected savings can change when message-derived rules are applied.
 
@@ -70,4 +83,4 @@ Full operational extraction and supersession, binding rules in the simulation, p
 
 Sonnet 5.5 at high effort processed the 240 starter messages in six batches for carrier capacity. The release includes the extracted rules, exact source quotations, prompt version and input file hash. Java loads the matching bundle without contacting the provider during simulation. An updated message file needs a fresh carrier extraction. To regenerate in a configured environment, set `ANTHROPIC_API_KEY` and set `CARRIER_EXPORT_PATH` to an absolute output path, then run `mvn -f backend/pom.xml -Dtest=ExportCarrierRulesTest test`. Review the generated bundle before packaging it.
 
-The simulation API integration test uses two products with sufficient West inventory. In W34, 400 + 250 standard units to Northeast pass. Adding one more unit returns HTTP 422 and cites MSG-168. Moving the 651 standard units in W35 returns HTTP 200 and cites MSG-231. Using expedited shipping in W34 also passes the carrier check. Approval remains pending for other operational rules.
+The simulation API integration test uses two products with sufficient West inventory. In W34, 400 + 250 standard units to Northeast pass. Adding one more unit returns HTTP 422 and cites MSG-168. Moving the 651 standard units in W35 returns HTTP 200 and cites MSG-231. Using expedited shipping in W34 also passes the carrier check. These carrier checks also run during ledger approval in the December 13 build.

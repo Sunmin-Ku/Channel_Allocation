@@ -8,7 +8,7 @@ RUN mvn -B verify
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
-RUN groupadd --system workbench && useradd --system --gid workbench workbench
+RUN command -v curl >/dev/null && groupadd --system workbench && useradd --system --gid workbench workbench
 COPY --from=build /work/backend/target/workbench-0.1.0-SNAPSHOT.jar /app/workbench.jar
 COPY data/starter /app/data
 ENV STARTER_DATA_DIR=/app/data SERVER_ADDRESS=0.0.0.0

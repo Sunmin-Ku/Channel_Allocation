@@ -6,7 +6,19 @@ An internal planning workbench for a US appliance manufacturer: inspect regional
 
 **Explore a regional issue.** Select **Explore end-of-life stock** to see how many distinct discontinued products each warehouse holds. The assistant uses the baseline to explain shortages, storage costs and stock remaining at W41. You can ask about an individual region before trying any changes.
 
-**Try one plan in the current build.** In the planning assistant, select **Try the W34 fridge transfer**, then **What if I wait until W35?**. Ask how much the proposal saves. Java checks the full draft and compares its eight-week cost with doing nothing. Select **Add to draft and review results** to inspect the projected balances, then **Save plan** to keep an editable server copy. **Review operations messages** opens the source-message reader. Final approval is still in development.
+**Try one plan in the current build.** In the planning assistant, select **Try the W34 fridge transfer**, then **What if I wait until W35?**. Ask how much the proposal saves. Java checks the full draft and compares its eight-week cost with doing nothing. Select **Add to draft and review results** to inspect the projected balances, then **Save plan** to keep an editable server copy. Enter your name in **Record approval** and select **Approve plan**. Open **Allocation ledger** to inspect the saved instructions, action-week fees and forecast net savings.
+
+## Reviewer walkthrough
+
+**Test an unseen message.** Start with an empty draft. The review environment shares one rule set. Use a local instance for experiments you want to keep private.
+
+1. Choose AP-RF01 and preview 651 units from West to Northeast by standard freight in W35. With the original starter rules, this passes the carrier check.
+2. Open **Review operations messages** at the foot of the page. Under **Add ops message**, enter a new notice in your own words, for example “For W35 only, West can send at most 600 units in total to Northeast by standard LTL.” Select **Extract and publish**. Copy the displayed source ID and rule version.
+3. Close the panel and select **Simulate changes** again. Java flags 651 against the new 600-unit limit and cites the new source. W34 still uses MSG-168.
+4. Publish a second message naming the first source ID, for example “Replacing [source ID], West to Northeast standard LTL has no unit cap in W35. Other weeks stay as scheduled.” Simulate the W35 plan again. The extracted revision restores uncapped service. Inspect citations and version history via `GET /api/ops-messages/rules`.
+5. To exercise finance sign-off separately, start a fresh draft for 450 units of AP-RF01, West to Northeast, expedited in W34. Simulate and select **Save reviewed version**. The $36,900 weekly freight exceeds MSG-182’s $18,000 threshold. Enter the reviewer name and executive justification, then **Approve plan**. Refresh and expand the entry in **Allocation ledger**. Drafts and approvals are separate records.
+
+**Rule inputs and costs.** The release contains schema-validated Sonnet output for the 44 distinct starter bodies. Java links these back to all 240 timestamps and message IDs in SQL. Reviewer updates use the same extractor. Simulations retrieve the current version, apply lane and PO restrictions, price overflow by region and effective week, and calculate weekly expedited spend. The starter West bulletin confirms the existing $6 overflow rate, so the initial baseline stays at $7,608,017. A changed billing rate reprices both the baseline and the draft. Each approval preserves the comparison that the reviewer signed.
 
 ## What works
 
@@ -83,9 +95,9 @@ Compose publishes only the frontend, on localhost by default (`FRONTEND_BIND`/`F
 | `AI_CHAT_MODEL` | Spring AI chat provider activation | `none` locally, `anthropic` for chat and live reviews |
 | `ANTHROPIC_API_KEY` | Server-side credential for chat and message review | No key |
 
-The backend uses Spring Boot 4 and Spring AI 2.x. Open **Review operations messages** and select an imported message row to request a cited summary from `claude-sonnet-5-5` at high effort. The backend checks the quoted text against the source. Message review does not activate operational rules or approve plans.
+The backend uses Spring Boot 4 and Spring AI 2.x. Open **Review operations messages** and select an imported message row to request a cited summary from `claude-sonnet-5-5` at high effort. The backend checks the quoted text against the source. Use **Add ops message** in that panel to publish a versioned operational update.
 
-`.env` is read by Docker Compose, not automatically sourced by the shell scripts. For non-Docker execution, set variables in the process environment through your preferred secure mechanism. Never commit credentials or put provider keys in browser-visible variables. The AI module is not operational merely because a key is set.
+`.env` is read by Docker Compose, not automatically sourced by the shell scripts. For non-Docker execution, set variables in the process environment through your preferred secure mechanism. Never commit credentials or put provider keys in browser-visible variables. Set both `AI_CHAT_MODEL=anthropic` and `ANTHROPIC_API_KEY` for live extraction and chat.
 
 ## Architecture
 
@@ -104,10 +116,12 @@ Relational database (H2 local / PostgreSQL deployment)
 
 On AWS: CloudFront with a reviewer login in front of one EC2 instance running Docker Compose (Next.js, Spring Boot, PostgreSQL on an encrypted EBS volume). See [the architecture diagram](docs/aws-architecture.svg) and the AWS section of [DECISIONS.md](DECISIONS.md).
 
-Java owns all inventory and financial results. AI will propose actions and explain Java tool results. A chat outage must not disable manual simulation; incomplete operational-rule extraction blocks final approval.
+Java owns all inventory and financial results. The assistant proposes transfers and explains Java tool results. A chat outage must not disable manual simulation; incomplete operational-rule extraction blocks final approval.
 
 ## Review and limitations
 
 [DECISIONS.md](DECISIONS.md) documents event ordering, financial accounting, missing-feed handling, immutable snapshots, AI boundaries, approval integrity and deployment trade-offs. [BUILD_PLAN.md](docs/BUILD_PLAN.md) distinguishes completed checkpoints from outstanding work.
 
-The baseline currently reflects structured-file policies only. It is not approval-ready until the message-derived constraints and billing revisions are integrated. CloudFront authenticates reviewers. Final approval remains disabled until binding rules can be verified and recorded in the ledger. There is no carrier integration: even the eventual approval action saves instructions rather than dispatching shipments.
+CloudFront authenticates reviewers. Recording approval rechecks the saved draft and active rule version in a database transaction. The ledger records internal planning instructions. Warehouse dispatch and supplier execution are outside the workbench.
+
+The backend image includes the starter directory at `/app/data` and verifies the healthcheck’s `curl` executable during build. Compose caps the backend at 2 GiB, PostgreSQL at 1 GiB and the frontend at 512 MiB. The JVM caps its heap at 70% of container memory. The EC2 release script enables the Anthropic provider and reads its key from SSM Parameter Store.

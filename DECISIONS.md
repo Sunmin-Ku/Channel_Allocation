@@ -20,6 +20,8 @@ Import all starter data in Java. Never use Python loaders or AI arithmetic. Stor
 
 Scheduled PO quantities must reconcile with SKU/DC/week inbound aggregates. Preserve raw messages, source IDs, timestamps and source-file hashes. Import roughly 76K rows in bounded JDBC batches and parse structured files once per snapshot, not per chat turn. Unexpected discrepancies fail import with filename/row context rather than silently changing the inputs.
 
+**PO twins are separate shipments, not duplicates.** No file contains exact duplicate rows or duplicate keys. However, 931 pairs of PO lines are identical in every field except `po_id` (for example `PO-2026-10013` and `PO-2026-10014`: 50 units of AP-RF02 to West in W34, same port and status). The weekly scheduled inbound equals the sum of all PO lines including both twins, so each twin is real supply, like a split order. Never deduplicate PO lines; removing one twin would understate arriving stock and corrupt every downstream result. PO identity is `po_id` only.
+
 History averages exclude MISSING_FEED weeks from sell-out denominators; valid zero-demand observations remain zeros. Display valid observation counts. Join by stable identifiers, not display labels. Keep forecast demand authoritative for simulation: do not apply promotional lift a second time to forecasts already supplied by the brief.
 
 **Coastal Appliance, 2026-W31.** Leave the 40 missing sell-out values blank and retain each row’s reported sell-in. Label the 5,114 reported units as a partial total covering 80 of 120 SKUs. Adding a 40-unit buffer would confuse the number of missing product reports with the number of units sold. For the W30–W31 trend, compare the same 80 reporting SKUs in both weeks. Their sell-out rose from 5,083 to 5,114 units (+0.6%). Coastal’s full W31 sell-out remains unknown.
@@ -66,6 +68,26 @@ Ops extraction is a real Spring AI/LLM pipeline, using bounded batches and schem
 
 Every rule keeps its source `msg_id`, timestamp and the rule it supersedes. Rules are inputs to the simulation; the engine still has no dependency on the model, HTTP or persistence.
 
+**Precedence: three layers, not a race between timestamps.** The spreadsheets carry no per-row timestamps; together they are one W34 snapshot identified by its file hash. Messages carry timestamps because they are updates sent over time. Spreadsheets and messages therefore never compete on time. They are applied as layers:
+
+| Layer | Source | Can it change? | Example |
+|---|---|---|---|
+| 1 · Fixed policy | The brief | Never | 1-week standard lag, $55 pull-forward and $12 deferral fees, 1.5× promo penalty, 10-week overflow threshold |
+| 2 · Snapshot facts | The CSV files | Only by a new snapshot (new file hash) | Stock, POs, freight rates, demand forecasts |
+| 3 · Message rules | Extracted from messages | Yes, by later messages on the same scope | W34 West → Northeast standard cap |
+
+A message rule may add a constraint the spreadsheets do not have (lane caps, approval thresholds) or change only the fields its rule type allows (a billing change to a charge rate from its effective week; a PO/port lock on matching lines). It never changes layer 1. A message that would contradict layer 1 or change a snapshot field outside its rule type is stored as a conflict for review, not applied, and blocks approval until resolved.
+
+**Which message is "latest".** Java applies three rules, strongest first:
+
+1. **Same scope only.** Messages are compared only when rule type, route or location, shipping mode and week all match. A later message about another lane, mode or week never replaces this one.
+2. **An explicit link beats a timestamp.** A message that names the message it replaces wins over that message regardless of order. A later timestamp is the fallback when no link is stated.
+3. **Unclear means a person decides.** Two same-scope messages with no link and no clear order, or wording the extraction marks as ambiguous, become an unresolved conflict. Java does not guess; approval stays blocked until a reviewer chooses.
+
+Superseded rules are kept, marked superseded, for the audit trail.
+
+**Worked example from the starter data.** `MSG-014` (09:15) caps W34 West → Northeast `Standard_LTL` at 500 units combined across all SKUs; `MSG-168` (16:40) explicitly supersedes it and raises the cap to 650. Both state that `Expedited_Team` stays uncapped. Java sums the plan's W34 standard transfer units on that lane across all products: 650 passes, 651 is flagged one unit over citing `MSG-168`, and 651 units shipped expedited are not subject to the cap. Using `MSG-014` instead would wrongly block plans of 501–650 units.
+
 **Reviewer-added messages.** The brief says reviewers may test unseen or reworded messages. An "Add ops message" endpoint and panel accepts one message, extracts it with the same pipeline, checks it against stored rules for supersession, and produces a new rule-set version. The original 240 messages are not re-extracted.
 
 **Extraction runs once per input, not on every startup.** Running it inside startup import would make each restart slow, make the app fail to start when the provider is down, cost money on every restart, and change the rule-set version whenever the model words a rule differently.
@@ -76,6 +98,7 @@ Every rule keeps its source `msg_id`, timestamp and the rule it supersedes. Rule
 | Startup | Import data and load the latest completed rule set for the current key; never call the provider during startup |
 | When to run | Only when no completed run matches the key: a background job after startup, or an admin action. Reviewer-submitted messages create a new message-set hash and a new run |
 | While running | The app serves requests. Rule status shows pending, failed or complete; approval stays blocked until a complete rule set exists |
+| Repeated text | Group messages by a hash of their normalized text and extract each distinct text once; attach the result to every `msg_id` and timestamp that shares it. The starter feed has 240 messages but only 44 distinct texts (213 messages repeat another's text, up to 18 copies). This cuts calls about 5× and guarantees identical text gets identical output. It is a generic content hash, not a noise filter: every distinct text still goes through the model, nothing is skipped by subject, sender or ID, and reviewer-added messages are always extracted |
 | Failures | Retry failed batches only; keep successful batches; the previous complete rule set stays recorded |
 | Versioning | The rule-set version is the completed run's ID; every simulation result and approval records it |
 
@@ -179,10 +202,12 @@ Git: focused commits with relevant tests, pushed at meaningful milestones and be
 
 ## Data findings and open decisions
 
+Duplicate check on 2026-12-12: no exact duplicate rows or duplicate keys in any file. PO twins (931 pairs) are legitimate separate lines, confirmed by inbound reconciliation. Repeated message texts are all routine chatter; each of the roughly 14 binding messages (for example `MSG-014`, `MSG-042`, `MSG-168`, `MSG-182`, `MSG-195`, `MSG-207`, `MSG-231`) is unique. Six timestamps are shared, each by one rule message and one chatter message, so no two rules tie on time.
+
 Confirmed from the supplied handoff memo: West starts near pallet capacity; later promotional waves can expose shortages caused by early transfers; missing EDI feeds must be excluded; port locks and superseding communications matter.
 
 Measured by Java on 2026-12-12: 76,267 source rows include 120 SKUs, 5 DCs, 4,800 weekly balances, 7,702 reconciled PO lines, 62,400 history rows, 40 routes, 960 promo records and 240 messages. Under the structured-file rules and documented SLA aggregation, the preliminary baseline is $7,608,017.00 total cost, 2,920 short units, 99.1424% fill, 12 stockout DC-weeks and 8 overflow DC-weeks. AP-RF01 alone has 400 short units across Northeast weeks while West has excess inventory; the regional drill-down exposes that contrast. These values are not final until message-derived billing/operational revisions are applied. Full component totals and verification are in `docs/VERIFICATION.md`.
 
-The current persistence stores immutable raw source records in SQL with typed validated in-memory projections. It reloads supplied files at startup; normalized query tables, independently reloadable snapshots, server draft persistence and the approval ledger remain delivery work. Browser-local drafts are explicitly labeled and do not count as approved ledger records.
+The relational database stores source records, versioned drafts, extracted rules keyed by body hash and extractor, and immutable approvals. Each approval includes the instruction lines, fees, signed comparison, rule version, reviewer and applicable finance evidence. Java rebuilds indexed rule scopes in memory for simulation. The initial value above was confirmed after applying the starter extraction; MSG-151 corroborates the existing West overflow price.
 
-Open: confirm the extracted rule types cover every binding message; measure and test any overlapping finance/overflow rules; verify a real Claude call after the Spring Boot 4 upgrade. GitHub remote and local author are configured, and AWS read access was verified. Deployment and extraction are not complete merely because configuration files exist.
+On December 13 the live Spring Boot 4 / Spring AI 2.x schema test passed with Sonnet 5.5, adaptive thinking and high effort. The 44 distinct starter bodies were extracted through the same schema used by the reviewer endpoint. The unseen-message test verified a new limit and a superseding revision. See [verification evidence](docs/VERIFICATION.md).

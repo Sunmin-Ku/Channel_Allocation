@@ -14,7 +14,7 @@ test("real data, valid simulation, stale draft, impossible action and restored l
   await expect(page.getByRole("button", { name: /Approve plan/ })).toHaveCount(0);
   await expect(page.locator("#results")).toHaveCount(0);
   await page.getByRole("button", { name: "Simulate changes" }).click();
-  await expect(page.getByText("Simulation current · operational validation pending")).toBeVisible();
+  await expect(page.getByText("Simulation current")).toBeVisible();
   await expect(page.getByRole("heading", { name: "4. Review results" })).toBeVisible();
   await expect(page.getByText("Without adjustments", { exact: true })).toBeVisible();
   await page.getByLabel("Quantity", { exact: true }).fill("999999");
@@ -270,4 +270,27 @@ test("assistant outage preserves the question and manual planning", async ({ pag
   await page.getByRole("button", { name: "Add adjustment", exact: true }).click();
   await page.getByRole("button", { name: "Simulate changes", exact: true }).click();
   await expect(page.getByRole("heading", { name: "4. Review results" })).toBeVisible();
+});
+
+test("a signed approval survives a new browser session with its fees and savings", async ({ page, browser }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Choose AP-RF01", exact: true }).click();
+  await page.getByLabel("Quantity", { exact: true }).fill("450");
+  await page.getByRole("button", { name: "Add adjustment", exact: true }).click();
+  await page.getByRole("button", { name: "Simulate changes", exact: true }).click();
+  await expect(page.getByText(/Executive sign-off is required above/)).toContainText("MSG-182");
+  await page.getByRole("button", { name: "Save reviewed version" }).click();
+  const name = "Ledger test " + Date.now();
+  await page.getByLabel("Reviewer name").fill(name);
+  await expect(page.getByRole("button", { name: "Approve plan" })).toBeDisabled();
+  await page.getByLabel("Executive sign-off note").fill("Demo sign-off for same-week arrival. Reviewed OTIF penalties, margin and standard transit limits.");
+  await page.getByRole("button", { name: "Approve plan" }).click();
+  await expect(page.getByText("Approved and recorded in the allocation ledger.")).toBeVisible();
+  const fresh = await browser.newContext();
+  try {
+    const reopened = await fresh.newPage();
+    await reopened.goto(page.url());
+    await reopened.locator(".approval-panel summary").filter({hasText:name}).click();
+    await expect(reopened.getByText(/TRANSFER · 450 × AP-RF01/).last()).toContainText("$36,900.00");
+  } finally { await fresh.close(); }
 });
