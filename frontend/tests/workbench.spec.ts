@@ -307,3 +307,18 @@ test("a product open in the workbench does not scope a portfolio question", asyn
   await page.getByRole("button", { name: "How can we reach 100% fulfillment?" }).click();
   await expect(page.getByRole("log")).toContainText("All products · all warehouses");
 });
+
+test("financial overview precedes product selection and weekly charges follow the simulation", async ({ page }) => {
+  await page.goto("/");
+  const overview = page.getByRole("region", { name: "Portfolio financial overview" });
+  await expect(overview).toContainText("$7,608,017");
+  await expect(overview.getByRole("row", { name: /Stockout DC-weeks/ })).toContainText("12");
+  await page.getByRole("button", { name: "Choose AP-RF01", exact: true }).click();
+  await page.getByText("Baseline weekly costs", { exact: true }).click();
+  await expect(page.getByRole("table", { name: "Baseline weekly costs" }).getByRole("row")).toHaveCount(9);
+  await page.getByRole("button", { name: "Add adjustment", exact: true }).click();
+  await page.getByRole("button", { name: "Simulate changes", exact: true }).click();
+  await page.getByText("Planned weekly costs", { exact: true }).click();
+  await expect(page.getByRole("table", { name: "Planned weekly costs" }).getByRole("row")).toHaveCount(9);
+  await expect(overview.getByRole("row", { name: /Net allocation savings/ })).not.toHaveText(/—\s*—/);
+});

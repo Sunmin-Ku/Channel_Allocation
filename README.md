@@ -4,13 +4,15 @@ An internal planning workbench for a US appliance manufacturer: inspect regional
 
 **Reviewer demo** — [Open the planner](https://d2hw8ks5ny3das.cloudfront.net/) or [inspect the portfolio API](https://d2hw8ks5ny3das.cloudfront.net/api/portfolio). Use the reviewer login supplied separately. The same login protects the page and API.
 
-**Ask across the portfolio (latest local build).** In the planning assistant, select **How can we reach 100% fulfillment?** to see projected W34–W41 service and the earliest shortages across all warehouses. A product open in the workbench does not filter the conversation. Name a product or warehouse in your question to narrow the answer.
+**Ask across the portfolio.** In the planning assistant, select **How can we reach 100% fulfillment?** to see projected W34–W41 service and the earliest shortages across all warehouses. A product open in the workbench does not filter the conversation. Name a product or warehouse in your question to narrow the answer.
 
 **Explore a regional issue.** Select **Explore end-of-life stock** to see how many distinct discontinued products each warehouse holds. The assistant uses the baseline to explain shortages, storage costs and stock remaining at W41. You can ask about an individual region before trying any changes.
 
 **Try one plan in the current build.** In the planning assistant, select **Try the W34 fridge transfer**, then **What if I wait until W35?**. Ask how much the proposal saves. Java checks the full draft and compares its eight-week cost with doing nothing. Select **Add to draft and review results** to inspect the projected balances, then **Save plan** to keep an editable server copy. Enter your name in **Record approval** and select **Approve plan**. Open **Allocation ledger** to inspect the saved instructions, action-week fees and forecast net savings.
 
 ## Reviewer walkthrough
+
+**Executive walkthrough.** Open the planner and read the baseline financial overview. Choose **Compare Coastal’s W31 sales**. Java compares the same 80 reporting products across both weeks and explains the missing coverage. Then choose AP-RF01, add 450 units from West to Northeast via expedited freight in W34, and simulate. Compare the planned and baseline figures and expand **Planned weekly costs** for the selected warehouse. Choose **Draft approval note** in chat to see simulated lost margin, OTIF penalties, freight, savings and the applicable carrier and finance citations. The planner can copy and edit the note in **Record approval** after saving the reviewed draft.
 
 **Test an unseen message.** Start with an empty draft. The review environment shares one rule set. Use a local instance for experiments you want to keep private.
 

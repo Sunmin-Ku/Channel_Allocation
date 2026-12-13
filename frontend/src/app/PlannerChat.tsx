@@ -63,6 +63,8 @@ export function PlannerChat({ snapshotId, actions, version, onApply }: Props) {
         <button className="primary" disabled={!!pending || !question.trim()}>Send</button></div>
     </form>
     <div className="chat-prompts">
+      {!latest && <button disabled={!!pending} onClick={() => void send("Did Coastal sell less in W31?")}>Compare Coastal’s W31 sales</button>}
+      {actions.length > 0 && <button disabled={!!pending} onClick={() => void send("Draft the approval note for this plan.")}>Draft approval note</button>}
       {!latest && <button disabled={!!pending} onClick={() => void send("How can we reach 100% forecast fulfillment?")}>How can we reach 100% fulfillment?</button>}
       {!latest && <button disabled={!!pending} onClick={() => void send("How should I deal with end-of-life products across the regions?")}>Explore end-of-life stock</button>}
       {!followUp && <button disabled={!!pending} onClick={() => void send("Can I ship 651 units of AP-RF01 from West to Northeast in W34 using standard freight?")}>Try the W34 fridge transfer</button>}

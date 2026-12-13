@@ -1,6 +1,11 @@
 # Channel Allocation Workbench — decisions
 
-Status: implementation baseline, 2026-12-12. This document distinguishes intended behavior from verified delivery; see `docs/BUILD_PLAN.md` for progress. No example figures from explanatory conversations are project results.
+## Shipped and verified
+
+- The opening portfolio view shows baseline cost, fill rate, stockout and overflow DC-weeks. A current simulation adds the planned figures and net savings. Both product waterfalls expose weekly cost components.
+- The executive copilot compares retailer sell-out using the products reporting in both weeks. Java drafts the approval note from the current simulated actions, financial results and applicable rule citations. The reviewer edits and signs it.
+- A PO-lock message that explicitly replaces an earlier lock message replaces its lock set for the overlapping effective weeks. Other messages and fixed factory, port and lifecycle restrictions still apply. Original evidence stays available.
+- The reviewer stack uses Next.js, Spring Boot and PostgreSQL behind CloudFront. Release checks and historical milestones are in [the verification record](docs/VERIFICATION.md).
 
 ## Purpose and first-screen hierarchy
 
@@ -134,7 +139,7 @@ Hand-label a small set of messages and planner questions covering ordinary limit
 
 Model rules the code must follow: send no `temperature`, `top_p` or `top_k`; leave thinking adaptive (sending `disabled` is rejected); never force a specific tool (`tool_choice` `any`/`tool` is rejected) — extraction uses schema-enforced structured output, the copilot uses ordinary tool calling; check for a `refusal` stop reason and treat it as a failed batch or a safe chat error, with the server-side fallback option enabled if Spring AI exposes it. Because temperature cannot be set, consistency comes from schema-enforced output, Java validation of every extracted field, and repeated runs on the labeled evaluation set.
 
-**Copilot timeouts.** One copilot turn can call several tools and run longer than 30 seconds. Stream chat replies so bytes flow immediately, and raise the CloudFront origin response timeout and the Next.js proxy timeout for the chat route. Extraction runs in the background and is not affected.
+**Copilot timeouts.** One copilot turn can call several tools and run longer than 30 seconds. The shipped client waits for the completed response and shows a pending indicator. Streaming remains a future improvement. Extraction runs in the background and is not affected.
 
 
 AI is required for grading: real LLM rule extraction and the copilot are core deliverables. At runtime it is a dependency the app survives without, not an optional feature: manual editing and Java simulation do not depend on a live model. AI may retrieve facts, simulate alternatives and propose/apply validated draft actions; it cannot directly approve plans or write arbitrary SQL. Treat messages and model output as untrusted data, not executable instructions. Tool errors expose safe structured codes; provider exceptions and credentials stay out of client responses.
@@ -171,7 +176,7 @@ One EC2 instance runs Docker Compose (Next.js, Spring Boot, PostgreSQL 16) behin
 | 12 | Images are built and tested in GitHub Actions and pushed to Amazon ECR; EC2 only pulls and runs them. GitHub reaches AWS through an OIDC role (no stored AWS keys). The frontend image is built with `BACKEND_URL=http://backend:8080`, which Next.js fixes at build time. CI also runs the backend tests against a PostgreSQL service and a required Playwright job against the real Java API; images are built only after all three pass, so a green release also proves the planner workflow | The backend image build runs `mvn verify`, which is slow and memory-hungry on the server | Building on the EC2 host |
 | 13 | Compose publishes the frontend on `127.0.0.1:3000` by default; on EC2, `.env` sets `FRONTEND_BIND=0.0.0.0` and `FRONTEND_PORT=80` for CloudFront | Local runs stay private; the security group (row 5) protects the EC2 port | A separate Compose file for AWS |
 | 14 | CloudFront adds a secret origin header; a Spring filter rejects API requests without it. Approval records a typed reviewer name and note | A second lock behind the security group. With one shared login Java cannot identify individuals, so this, not per-user auth, is what "Java authorizes approval" means in v1 | Per-user login (future work) |
-| 15 | Chat replies stream; CloudFront origin response timeout and the Next.js proxy timeout are raised for the chat route | Copilot turns can exceed 30 seconds | Non-streaming chat |
+| 15 | Chat returns one completed JSON reply. The proxy timeout accommodates provider latency | Copilot turns can exceed 30 seconds | Non-streaming chat |
 | 16 | The README lists the public URLs: the UI at `/` and the API at `/api/portfolio` on the CloudFront domain, and how reviewers receive the login | The brief asks for public frontend and backend URLs | Separate API domain |
 
 **Known limits accepted**
