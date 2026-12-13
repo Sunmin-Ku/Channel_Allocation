@@ -220,3 +220,5 @@ main { max-width: 1600px; }
 .chat-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .chat-heading h2 { margin: 0; }
 #planner-question { scroll-margin-top: 80px; }
+
+.exchange p { white-space: pre-line; }

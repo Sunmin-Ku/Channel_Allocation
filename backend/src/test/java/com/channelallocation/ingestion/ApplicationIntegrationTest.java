@@ -1,6 +1,13 @@
 package com.channelallocation.ingestion;
 
 import com.channelallocation.planning.PlanningService;
+import com.channelallocation.ai.PlannerChatController;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.metadata.ChatGenerationMetadata;
+import org.springframework.ai.chat.model.*;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import tools.jackson.databind.ObjectMapper;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -58,6 +65,28 @@ class ApplicationIntegrationTest {
             }
         }
     }
+    @Autowired ObjectMapper json;
+    @Test void eolFollowUpUsesRealBaselineWithoutForwardingRegionalResultsToTheModel() {
+        ChatModel model = prompt -> {
+            var context = prompt.getUserMessage().getText();
+            assertThat(context).contains("How can we deal with EOL products?", "6 throughout each region")
+                    .doesNotContain("regular holding costs");
+            var tool = new AssistantMessage.ToolCall("example", "function", "explainEndOfLife", "{\"region\":\"all\"}");
+            var output = AssistantMessage.builder().toolCalls(List.of(tool)).build();
+            return new ChatResponse(List.of(new Generation(output, ChatGenerationMetadata.builder().finishReason("tool_use").build())));
+        };
+        var beans = new StaticListableBeanFactory();
+        beans.addBean("model", model);
+        var chat = new PlannerChatController(beans.getBeanProvider(ChatModel.class), planning, data, json);
+        var history = List.of(new PlannerChatController.Turn("How can we deal with EOL products?", null));
+        var reply = chat.chat(new PlannerChatController.Request(data.snapshot().id(), "6 throughout each region", "", history, List.of()));
+        assertThat(reply.answer()).contains("6 distinct stocked EOL products", "West · 6 products · 3,972 units on hand",
+                "0 units short", "$0.00 extra storage", "$325,307.00 in regular holding costs", "2,364 units left", "EOL factory orders cannot be pulled forward");
+        assertThat(reply.canAdd()).isFalse();
+        assertThat(reply.scenario()).isNull();
+        assertThat(planning.endOfLifeExposure("West").regions()).hasSize(1);
+    }
+
     @Test void staleSnapshotAndInvalidActionsAreSafeClientErrors() throws Exception {
         mvc.perform(post("/api/simulations").contentType(MediaType.APPLICATION_JSON).content("{\"snapshotId\":\"old\",\"draftVersion\":0,\"actions\":[]}"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STALE_SNAPSHOT"));

@@ -80,6 +80,20 @@ public class PlanningService {
         }).toList();
 
     }
+    public record EndOfLifeExposure(long distinctProducts, BigDecimal holdingCost, long endingUnits, List<RegionalExposure> regions) {}
+
+    public EndOfLifeExposure endOfLifeExposure(String region) {
+        var rows = baseline.balances().stream()
+                .filter(b -> "all".equalsIgnoreCase(region) || b.dc().equalsIgnoreCase(region))
+                .filter(b -> "EOL".equals(data.snapshot().skus().get(b.sku()).lifecycle()))
+                .toList();
+        long stockedProducts = rows.stream().filter(b -> b.week() == 34 && b.opening() > 0)
+                .map(Balance::sku).distinct().count();
+        var holding = rows.stream().map(b -> b.costs().holding()).reduce(BigDecimal.ZERO, BigDecimal::add);
+        long ending = rows.stream().filter(b -> b.week() == 41).mapToLong(Balance::ending).sum();
+        return new EndOfLifeExposure(stockedProducts, holding, ending, regionalExposure(rows));
+    }
+
     public Portfolio portfolio(){
         var grouped=new HashMap<String,List<Balance>>();baseline.balances().forEach(b->grouped.computeIfAbsent(b.sku(),k->new ArrayList<>()).add(b));
         List<Product> products=data.snapshot().skus().values().stream().map(s->{var rows=grouped.get(s.id());

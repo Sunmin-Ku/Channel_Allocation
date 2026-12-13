@@ -4,6 +4,8 @@ An internal planning workbench for a US appliance manufacturer: inspect regional
 
 **Reviewer demo** — [Open the planner](https://d2hw8ks5ny3das.cloudfront.net/) or [inspect the portfolio API](https://d2hw8ks5ny3das.cloudfront.net/api/portfolio). Use the reviewer login supplied separately. The same login protects the page and API.
 
+**Explore a regional issue.** Select **Explore end-of-life stock** to see how many distinct discontinued products each warehouse holds. The assistant uses the baseline to explain shortages, storage costs and stock remaining at W41. You can ask about an individual region before trying any changes.
+
 **Try one plan in the current build.** In the planning assistant, select **Try the W34 fridge transfer**, then **What if I wait until W35?**. Ask how much the proposal saves. Java checks the full draft and compares its eight-week cost with doing nothing. Select **Add to draft and review results** to inspect the projected balances, then **Save plan** to keep an editable server copy. **Review operations messages** opens the source-message reader. Final approval is still in development.
 
 ## What works

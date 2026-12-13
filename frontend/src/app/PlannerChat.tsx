@@ -27,7 +27,7 @@ export function PlannerChat({ snapshotId, selectedSku, actions, version, onApply
     setError("");
     try {
       const history = turns.filter(turn => turn.version === version).slice(-6)
-        .map(({ question, answer }) => ({ question, answer: answer.slice(0, 4000) }));
+        .map(({ question, scenario }) => ({ question, scenario }));
       const res = await fetch("/api/assistant", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ snapshotId, question: text, selectedSku, actions, history }),
@@ -57,12 +57,13 @@ export function PlannerChat({ snapshotId, selectedSku, actions, version, onApply
     {latest?.canAdd && latest.scenario && latest.version === version &&
       <button className="primary" disabled={!!pending} onClick={() => onApply(latest.scenario!, latest.version)}>Add to draft and review results</button>}
     <form onSubmit={e => { e.preventDefault(); void send(question); }}>
-      <label htmlFor="planner-question">Ask about a transfer{selectedSku && <small> · Selected product {selectedSku}</small>}</label>
+      <label htmlFor="planner-question">Ask the planning assistant{selectedSku && <small> · Selected product {selectedSku}</small>}</label>
       <div className="chat-compose"><input id="planner-question" required maxLength={1600} value={question} disabled={!!pending}
-        onChange={e => setQuestion(e.target.value)} placeholder="Which product, route, quantity and ship week?"/>
+        onChange={e => setQuestion(e.target.value)} placeholder="Ask about EOL stock, a transfer or your draft’s cost"/>
         <button className="primary" disabled={!!pending || !question.trim()}>Send</button></div>
     </form>
     <div className="chat-prompts">
+      {!latest && <button disabled={!!pending} onClick={() => void send("How should I deal with end-of-life products across the regions?")}>Explore end-of-life stock</button>}
       {!followUp && <button disabled={!!pending} onClick={() => void send("Can I ship 651 units of AP-RF01 from West to Northeast in W34 using standard freight?")}>Try the W34 fridge transfer</button>}
       {followUp && latest.scenario?.week !== 35 && <button disabled={!!pending} onClick={() => void send("What if I wait until W35?")}>What if I wait until W35?</button>}
       {followUp && latest.canAdd && <button disabled={!!pending} onClick={() => void send("How much would that save over eight weeks?")}>How much would that save?</button>}

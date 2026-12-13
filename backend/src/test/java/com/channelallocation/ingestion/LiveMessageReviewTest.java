@@ -24,12 +24,12 @@ class LiveMessageReviewTest {
         assertThat(first.canAdd()).isFalse();
         assertThat(first.answer()).contains("MSG-168", "650");
 
-        var turn = new PlannerChatController.Turn(question, first.answer());
+        var turn = new PlannerChatController.Turn(question, first.scenario());
         String followUp = "What if I wait until W35?";
         var next = chat.chat(new PlannerChatController.Request(snapshot, followUp, "", List.of(turn), List.of()));
         assertThat(next.canAdd()).isTrue();
         assertThat(next.answer()).contains("MSG-231", "Arrival is W36", "short 180 units");
-        var finalTurn = new PlannerChatController.Turn(followUp, next.answer());
+        var finalTurn = new PlannerChatController.Turn(followUp, next.scenario());
         var savings = chat.chat(new PlannerChatController.Request(snapshot, "What would that save over eight weeks?",
                 "", List.of(turn, finalTurn), List.of()));
         assertThat(savings.scenario()).isEqualTo(next.scenario());

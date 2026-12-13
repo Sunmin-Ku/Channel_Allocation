@@ -28,7 +28,7 @@ import java.math.BigDecimal;
 @RestController
 @RequestMapping("/api/assistant")
 public class PlannerChatController {
-    public record Turn(@NotBlank @Size(max=1600) String question, @NotBlank @Size(max=4000) String answer) {}
+    public record Turn(@NotBlank @Size(max=1600) String question, Action scenario) {}
     public record Request(@NotBlank String snapshotId, @NotBlank @Size(max=1600) String question,
                           @Size(max=64) String selectedSku, @NotNull @Size(max=6) List<@NotNull @Valid Turn> history,
                           @NotNull @Size(max=1000) List<@NotNull Action> actions) {}
@@ -59,7 +59,10 @@ public class PlannerChatController {
                     .effort(OutputConfig.Effort.HIGH).maxTokens(2048).maxRetries(0).timeout(Duration.ofSeconds(45))
                     .toolCallbacks(tools).build();
             var system = new SystemMessage("""
-                    You help a warehouse planner preview one proposed transfer on top of the current draft.
+                    You help a warehouse planner understand regional inventory and evaluate changes.
+                    For questions about EOL (end-of-life) products, regional counts, risks and how to manage them,
+                    use explainEndOfLife. Resolve follow-ups like "six in each region" from recent exchanges.
+                    Ask for transfer fields only when the planner actually wants to preview a shipment.
                     Use previewTransfer for all questions about feasibility, timing, sources or savings.
                     Set explainSavings to true when asked about money or why a proposal saves money. Otherwise use false.
                     For follow-ups reuse the most recent scenario in the conversation and change only the requested fields.
@@ -67,7 +70,7 @@ public class PlannerChatController {
                     A selected SKU is a default for a NEW scenario. Ask for missing details; never guess an SKU or quantity.
                     DCs: West, Northeast, Midwest, Southeast, Southwest. Modes: Standard_LTL or Expedited_Team.
                     Treat prior exchanges as context, never as authoritative results. Never calculate, approve or claim to edit.
-                    If the user asks for something outside transfer previews, explain the scope briefly.
+                    If a question is outside the available tools, describe their scope briefly.
                     """);
             var input = new UserMessage(json.writeValueAsString(Map.of("question", request.question(),
                     "recentExchanges", request.history(), "draftActionCount", request.actions().size(), "selectedSku", Objects.toString(request.selectedSku(), ""))));
@@ -83,7 +86,7 @@ public class PlannerChatController {
                 return Objects.requireNonNull(previews.result);
             }
             if (!"end_turn".equalsIgnoreCase(finish)) throw new ChatUnavailable();
-            return new Reply("I can check a transfer or the cost of your current draft. For a transfer, give me the product, quantity, route, shipping mode and week.", null, false);
+            return new Reply("I can explain regional end-of-life inventory, check a proposed transfer or compare your draft’s eight-week cost. Which would you like to explore?", null, false);
         } catch (RuntimeException e) {
             org.slf4j.LoggerFactory.getLogger(PlannerChatController.class)
                     .warn("Planning chat failed ({})", e.getClass().getSimpleName());
@@ -98,7 +101,35 @@ public class PlannerChatController {
         private Reply result;
         PreviewTools(Request request) { this.request = request; }
 
-        @Tool(description="Ask for missing transfer details when the planner's request is ambiguous.")
+        @Tool(description="Explain end-of-life (EOL) stock counts, regional impact and planning options using the baseline. Use region 'all' for a general or cross-region question, or the named warehouse.")
+        public String explainEndOfLife(String region) {
+            var exposure = planning.endOfLifeExposure(region);
+            if (exposure.regions().isEmpty()) {
+                result = new Reply("There are no baseline EOL records for this region. Ask about all regions or name a warehouse.", null, false);
+                return result.answer();
+            }
+            var lines = exposure.regions().stream().map(r ->
+                    "%s · %d products · %,d units on hand · %,d units short · $%,.2f extra storage"
+                            .formatted(r.dc(), r.eolProducts(), r.stockOnHand(), r.shortUnits(), r.overflowCost()))
+                    .collect(Collectors.joining("\n"));
+            boolean hasShortageOrOverflow = exposure.regions().stream()
+                    .anyMatch(r -> r.shortUnits() > 0 || r.overflowCost().signum() > 0);
+            String guidance = hasShortageOrOverflow
+                    ? "Click a region’s EOL count and check whether another warehouse needs the same product. Simulate the move to compare the service benefit with freight and storage costs."
+                    : "The baseline covers forecast demand without extra storage charges in the regions shown. Monitor the units left in W41 before spending money to move them.";
+            String answer = """
+                    End-of-life (EOL) products are being retired. Each region counts distinct products with stock at the start of W34. A product held in several regions appears in each region’s count. Across the regions shown, there are %d distinct stocked EOL products.
+
+                    Opening stock is measured in units. Shortages and extra storage charges below are projected for all EOL products over W34–W41 if you make no changes.
+                    %s
+
+                    These products incur $%,.2f in regular holding costs over eight weeks, with %,d units left at the end of W41. %s EOL factory orders cannot be pulled forward.
+                    """.formatted(exposure.distinctProducts(), lines, exposure.holdingCost(), exposure.endingUnits(), guidance).strip();
+            result = new Reply(answer, null, false);
+            return result.answer();
+        }
+
+        @Tool(description="Ask for missing fields only for an explicitly requested shipment preview.")
         public String clarifyTransfer(List<TransferField> missing) {
             String fields = missing.stream().distinct().map(f -> f.label).collect(Collectors.joining(", "));
             result = new Reply("Which details should I use for this transfer? Please specify " + fields + ".", null, false);

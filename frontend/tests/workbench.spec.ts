@@ -240,7 +240,8 @@ test("transfer chat remembers the blocked move and only adds the reviewed altern
     if (calls++ === 0) {
       await route.fulfill({ json: { answer: "Blocked by MSG-168", scenario: { ...scenario, week: 34 }, canAdd: false } });
     } else {
-      expect(body.history.at(-1).answer).toContain("MSG-168");
+      expect(body.history.at(-1).scenario).toEqual({ ...scenario, week: 34 });
+      expect(body.history.at(-1)).not.toHaveProperty("answer");
       await route.fulfill({ json: { answer: "Carrier check passed (MSG-231). Arrival is W36.", scenario, canAdd: true } });
     }
   });
@@ -264,7 +265,7 @@ test("assistant outage preserves the question and manual planning", async ({ pag
   await page.goto("/");
   await page.getByRole("button", { name: "Try the W34 fridge transfer" }).click();
   await expect(page.locator("#planner-assistant").getByRole("alert")).toContainText("Retry");
-  await expect(page.getByLabel("Ask about a transfer")).toHaveValue(/651/);
+  await expect(page.getByLabel("Ask the planning assistant")).toHaveValue(/651/);
   await page.getByRole("button", { name: "Choose AP-RF01", exact: true }).click();
   await page.getByRole("button", { name: "Add adjustment", exact: true }).click();
   await page.getByRole("button", { name: "Simulate changes", exact: true }).click();
