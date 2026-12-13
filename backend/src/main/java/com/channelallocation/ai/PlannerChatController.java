@@ -33,7 +33,9 @@ public class PlannerChatController {
     public record Request(@NotBlank String snapshotId, @NotBlank @Size(max=1600) String question,
                           @Size(max=64) String selectedSku, @NotNull @Size(max=6) List<@NotNull @Valid Turn> history,
                           @NotNull @Size(max=1000) List<@NotNull Action> actions) {}
-    public record Reply(String answer, Action scenario, boolean canAdd) {}
+    public record Reply(String answer, Action scenario, boolean canAdd, List<PlanningService.TransferStep> steps) {
+        Reply(String answer, Action scenario, boolean canAdd) { this(answer, scenario, canAdd, List.of()); }
+    }
 
     private final ObjectProvider<ChatModel> models;
     private final PlanningService planning;
@@ -146,15 +148,35 @@ public class PlannerChatController {
                 String answer = "%s · %s · W34–W41%n%s W41 ending stock is %,d units."
                         .formatted(basis, scope, service, ending);
                 if (filled < demand) {
-                    var gaps = rows.stream().filter(b -> b.shortUnits() > 0)
-                            .sorted(Comparator.comparingInt(Balance::week)
-                                    .thenComparing(Comparator.comparingInt(Balance::shortUnits).reversed())
-                                    .thenComparing(Balance::sku).thenComparing(Balance::dc))
-                            .limit(3).map(b -> "W%d · %s · %s · %,d short".formatted(b.week(), b.sku(), b.dc(), b.shortUnits()))
-                            .collect(Collectors.joining("\n"));
-                    answer += "\n\nStart with the earliest shortages:\n" + gaps
-                            + "\nCheck for surplus of the same product at another warehouse. Standard freight arrives the following week. For a W34 gap, check expedited freight or an eligible factory order that can arrive in W34. Simulate each change and check shortages at both warehouses.";
-                } else if (demand > 0) {
+                    var proposal = planning.planTransfers(request.actions(), simulation, rows);
+                    var next = proposal.result();
+                    var projected = next.planned();
+                    var after = next.balances().stream()
+                            .filter(b -> "all".equalsIgnoreCase(sku) || b.sku().equalsIgnoreCase(sku))
+                            .filter(b -> "all".equalsIgnoreCase(region) || b.dc().equalsIgnoreCase(region)).toList();
+                    long shortfall = after.stream().mapToLong(Balance::shortUnits).sum();
+                    answer += "\n\nTransfer plan for the earliest shortages across all eight weeks: "
+                            + "%d additional transfers. Projected fulfillment: %,d of %,d units (%.2f%%); %,d still short."
+                            .formatted(proposal.steps().size(), demand - shortfall, demand,
+                                    100.0 * (demand - shortfall) / demand, shortfall);
+                    for (int week = 34; week <= 41; week++) {
+                        final int w = week;
+                        long before = rows.stream().filter(b -> b.week() == w).mapToLong(Balance::shortUnits).sum();
+                        long left = after.stream().filter(b -> b.week() == w).mapToLong(Balance::shortUnits).sum();
+                        if (before > 0 || left > 0) answer += "\nW%d: %,d short before → %,d after.".formatted(week, before, left);
+                    }
+                    if (!proposal.steps().isEmpty()) {
+                        answer += "\nAdditional freight: $%,.2f. Network-wide eight-week cost: $%,.2f. Net savings versus doing nothing: $%,.2f."
+                                .formatted(projected.costs().freight().subtract(simulation.planned().costs().freight()),
+                                        projected.totalCost(), next.netSavings());
+                        for (var check : next.financeChecks()) answer += "\nW%d expedited spend $%,.2f requires sign-off (%s)."
+                                .formatted(check.week(), check.spend(), check.source());
+                    }
+                    if (shortfall > 0) answer += "\nThis transfer search did not close every gap. Review remaining shortages and eligible factory receipts.";
+                    result = new Reply(answer, null, !proposal.steps().isEmpty(), proposal.steps());
+                    return result.answer();
+                }
+                if (demand > 0) {
                     answer += " The projection covers every forecast unit in this scope.";
                 }
                 result = new Reply(answer, null, false);

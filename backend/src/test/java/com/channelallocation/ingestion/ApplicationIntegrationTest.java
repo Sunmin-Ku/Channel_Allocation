@@ -112,7 +112,15 @@ class ApplicationIntegrationTest {
         assertThat(baseline.answer()).contains("Baseline · All products · all warehouses", "340,484 forecast units", "earliest shortages");
         assertThat(draft.answer()).contains("Current draft · All products", "%,d of %,d".formatted(planned.fulfilledUnits(), planned.demandUnits()));
         assertThat(draft.scenario()).isNull();
-        assertThat(draft.canAdd()).isFalse();
+        assertThat(draft.canAdd()).isTrue();
+        for (var reply : List.of(baseline, draft)) {
+            var actions = new java.util.ArrayList<Action>();
+            if (reply == draft) actions.add(move);
+            reply.steps().forEach(step -> actions.add(step.action()));
+            var result = planning.simulate(snapshot, 0, actions);
+            assertThat(result.planned().fulfilledUnits()).as(reply.answer()).isEqualTo(result.planned().demandUnits());
+            assertThat(reply.answer()).contains("100.00%", "0 still short");
+        }
     }
 
     @Test void namedLockReplacementNarrowsOnlyTheReplacedMessage() {

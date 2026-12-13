@@ -119,7 +119,10 @@ public class PlanningService {
     }
     public Comparison simulate(String snapshotId,long version,List<Action> actions){
         if(!data.snapshot().id().equals(snapshotId))throw new StaleSnapshotException();
-        var c=context(); var policy=c.policy;
+        return simulate(snapshotId, version, actions, context());
+    }
+    private Comparison simulate(String snapshotId, long version, List<Action> actions, Context c) {
+        var policy=c.policy;
         var carrierChecks=policy.validate(data.snapshot(),actions);
         Result planned=engine.simulate(data.snapshot(),actions,policy);
         if(!actions.isEmpty())com.channelallocation.simulation.CapacityChecks.validate(data.snapshot(),c.baseline,planned);
@@ -127,6 +130,56 @@ public class PlanningService {
                 c.baseline.totalCost().subtract(planned.totalCost()),planned.balances(),warnings(policy),carrierChecks,
                 policy.version,policy.finance(data.snapshot(),actions));
     }
+    public record TransferStep(Action action, int arrivalWeek, BigDecimal freight) {}
+    public record FulfillmentPlan(List<TransferStep> steps, Comparison result) {}
+
+    /** Cover chronological shortages with surplus that the donor can spare through W41. */
+    public FulfillmentPlan planTransfers(List<Action> draft, Comparison start, List<Balance> scopedRows) {
+        var c = context();
+        if (c.policy.version != start.ruleVersion() || !"VERIFIED".equals(start.ruleStatus()))
+            return new FulfillmentPlan(List.of(), start);
+        var actions = new ArrayList<>(draft);
+        var steps = new ArrayList<TransferStep>();
+        var current = start;
+        var rates = data.snapshot().rates().values().stream()
+                .sorted(Comparator.comparing(Rate::freight).thenComparing(Rate::fromDc).thenComparing(Rate::mode)).toList();
+        var shortages = scopedRows.stream().filter(b -> b.shortUnits() > 0)
+                .sorted(Comparator.comparingInt(Balance::week).thenComparing(Balance::sku).thenComparing(Balance::dc)).toList();
+        int attempts = 0;
+        for (var gap : shortages) {
+            int remaining = gap.shortUnits();
+            for (var rate : rates) {
+                if (remaining == 0 || actions.size() >= 1000) break;
+                int ship = gap.week() - rate.lag();
+                if (ship < 34 || !rate.toDc().equals(gap.dc())) continue;
+                int surplus = current.balances().stream().filter(b -> b.sku().equals(gap.sku())
+                        && b.dc().equals(rate.fromDc()) && b.week() >= ship).mapToInt(Balance::ending).min().orElse(0);
+                var lane = new Lane(rate.fromDc(), rate.toDc(), rate.mode());
+                int cap = c.policy.laneRule(lane, ship).map(e -> e.rule().value()).map(BigDecimal::intValueExact)
+                        .orElse(Integer.MAX_VALUE);
+                long booked = actions.stream().filter(a -> a.type() == ActionType.TRANSFER && a.week() == ship
+                        && lane.equals(new Lane(a.fromDc(), a.toDc(), a.mode()))).mapToLong(Action::units).sum();
+                int units = (int)Math.min(Math.min(remaining, surplus), cap - booked);
+                if (units <= 0) continue;
+                var move = new Action(ActionType.TRANSFER, gap.sku(), rate.fromDc(), gap.dc(), rate.mode(), ship, units, null);
+                if (++attempts > 160) return new FulfillmentPlan(List.copyOf(steps), current);
+                var proposed = new ArrayList<>(actions);
+                proposed.add(move);
+                try {
+                    var next = simulate(start.snapshotId(), 0, proposed, c);
+                    if (next.planned().fulfilledUnits() - current.planned().fulfilledUnits() != units) continue;
+                    actions.add(move);
+                    steps.add(new TransferStep(move, gap.week(), rate.freight().multiply(BigDecimal.valueOf(units))));
+                    current = next;
+                    remaining -= units;
+                } catch (com.channelallocation.simulation.PlanValidationException unavailable) {
+                    // Try the next route if the combined plan violates a capacity or inventory rule.
+                }
+            }
+        }
+        return new FulfillmentPlan(List.copyOf(steps), current);
+    }
+
     public String compareSellOut(String retailer, String targetWeek) {
         var query = retailer.strip().toLowerCase(Locale.ROOT);
         var accounts = data.snapshot().dcs().values().stream().map(Dc::retailer)
