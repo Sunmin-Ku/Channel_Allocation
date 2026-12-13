@@ -147,6 +147,14 @@ Hand-label a small set of messages and planner questions covering ordinary limit
 
 Model rules the code must follow: send no `temperature`, `top_p` or `top_k`; leave thinking adaptive (sending `disabled` is rejected); never force a specific tool (`tool_choice` `any`/`tool` is rejected) — extraction uses schema-enforced structured output, the copilot uses ordinary tool calling; check for a `refusal` stop reason and treat it as a failed batch or a safe chat error, with the server-side fallback option enabled if Spring AI exposes it. Because temperature cannot be set, consistency comes from schema-enforced output, Java validation of every extracted field, and repeated runs on the labeled evaluation set.
 
+**No fine-tuning.** We do not fine-tune on the snapshot data or operational messages:
+
+- Inventory figures and rules change every planning cycle. Weights trained on W34 would be stale by W35 and could conflict with newer messages, while rules stored in the database are simply superseded.
+- Exact accounting belongs in deterministic Java, not in model weights.
+- The model's job is only to translate message text into typed rules, which the prompt, the output schema and a few worked examples already cover.
+
+**When we would reconsider:** only if extraction keeps making the same interpretation error after the prompt, schema and examples have been improved, and only once there are enough human-labeled examples to keep separate training and held-out evaluation sets, so the gain can be measured on messages the model never saw in training.
+
 **Copilot timeouts.** One copilot turn can call several tools and run longer than 30 seconds. The shipped client waits for the completed response and shows a pending indicator. Streaming remains a future improvement. Extraction runs in the background and is not affected.
 
 
