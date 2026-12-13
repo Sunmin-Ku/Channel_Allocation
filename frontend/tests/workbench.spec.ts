@@ -340,3 +340,21 @@ test("fulfillment transfer list applies together after planner confirmation", as
   await expect(page.locator(".actions li")).toHaveCount(2);
   await expect(page.getByRole("button", {name:"Add 2 transfers to draft"})).toHaveCount(0);
 });
+
+test("plan comparison lists removals and replaces only confirmed transfers", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button",{name:"Choose AP-RF01",exact:true}).click();
+  await page.getByRole("button",{name:"Add adjustment",exact:true}).click();
+  const replacement = {type:"TRANSFER",sku:"AP-RF01",fromDc:"West",toDc:"Northeast",mode:"Standard_LTL",week:35,units:15};
+  await page.route("**/api/assistant", route => route.fulfill({json:{
+    answer:"Compare complete eight-week costs", canAdd:true, removeIndices:[0],
+    steps:[{action:replacement,arrivalWeek:36,freight:570}]
+  }}));
+  await page.getByRole("button",{name:"Compare fulfillment plans"}).click();
+  await page.getByText("Review 1 transfers to remove").click();
+  await expect(page.locator(".actions li")).toHaveCount(1);
+  await page.getByRole("button",{name:"Remove 1 and add 1 transfers to draft"}).click();
+  await expect(page.locator("#results")).toBeVisible();
+  await expect(page.locator(".actions li")).toHaveCount(1);
+  await expect(page.locator(".actions li")).toContainText("15 units");
+});
