@@ -15,6 +15,7 @@
     <dependency><groupId>org.flywaydb</groupId><artifactId>flyway-database-postgresql</artifactId></dependency>
     <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId><scope>runtime</scope></dependency>
     <dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId><scope>runtime</scope></dependency>
+    <dependency><groupId>com.google.ortools</groupId><artifactId>ortools-java</artifactId><version>9.14.6206</version></dependency>
     <dependency><groupId>org.apache.commons</groupId><artifactId>commons-csv</artifactId><version>1.14.1</version></dependency>
     <dependency><groupId>org.springframework.ai</groupId><artifactId>spring-ai-starter-model-anthropic</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc-test</artifactId><scope>test</scope></dependency>
@@ -39,6 +40,14 @@ source=${backend.source.hash}</echo>
         </target></configuration>
       </execution></executions>
     </plugin>
-    <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin></plugins></build>
+    <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId>
+      <configuration><requiresUnpack>
+        <!-- OR-Tools extracts native libraries from a real jar on the runtime filesystem. -->
+        <dependency><groupId>com.google.ortools</groupId><artifactId>ortools-linux-x86-64</artifactId></dependency>
+        <dependency><groupId>com.google.ortools</groupId><artifactId>ortools-linux-aarch64</artifactId></dependency>
+        <dependency><groupId>com.google.ortools</groupId><artifactId>ortools-darwin-x86-64</artifactId></dependency>
+        <dependency><groupId>com.google.ortools</groupId><artifactId>ortools-darwin-aarch64</artifactId></dependency>
+        <dependency><groupId>com.google.ortools</groupId><artifactId>ortools-win32-x86-64</artifactId></dependency>
+      </requiresUnpack></configuration></plugin></plugins></build>
 </project>
 

@@ -152,7 +152,7 @@ public class PlannerChatController {
                     result = new Reply(answer + "\nResolve the operational rule checks before comparing transfer plans.", null, false);
                     return result.answer();
                 }
-                if (filled < demand || !request.actions().isEmpty()) {
+                if (filled < demand || !request.actions().isEmpty() || rows.size() == simulation.balances().size()) {
                     var choice = planning.compareTransfers(request.actions(), simulation, rows);
                     var best = choice.best();
                     var proposal = best.plan();
@@ -170,6 +170,7 @@ public class PlannerChatController {
                                         totals.costs().freight(), totals.totalCost());
                     }
                     answer += "\nRecommended: %s. Ranked by scoped fulfillment, then network fulfillment, then total W34–W41 cost.".formatted(best.name());
+                    answer += "\n" + choice.searchStatus();
                     var costs = projected.costs();
                     for (var other : choice.candidates()) {
                         var alternative = other.plan().result().planned();
@@ -186,7 +187,7 @@ public class PlannerChatController {
                     answer += "\n\nChanges to the current draft: "
                             + "%d additional transfers. Projected fulfillment: %,d of %,d units (%.2f%%); %,d still short."
                             .formatted(proposal.steps().size(), demand - shortfall, demand,
-                                    100.0 * (demand - shortfall) / demand, shortfall);
+                                    demand == 0 ? 100.0 : 100.0 * (demand - shortfall) / demand, shortfall);
                     for (int week = 34; week <= 41; week++) {
                         final int w = week;
                         long before = rows.stream().filter(b -> b.week() == w).mapToLong(Balance::shortUnits).sum();

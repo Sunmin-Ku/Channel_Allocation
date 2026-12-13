@@ -109,7 +109,7 @@ class ApplicationIntegrationTest {
                 "AP-RF01", "West", "Northeast", "Standard_LTL", 34, 450, null);
         var draft = chat.chat(new PlannerChatController.Request(snapshot, question, null, List.of(), List.of(move)));
         var planned = planning.simulate(snapshot, 0, List.of(move)).planned();
-        assertThat(baseline.answer()).contains("Baseline · All products · all warehouses", "340,484 forecast units", "Freight-first: 71 transfers", "$6,522,107.00", "Worked example: 38 transfers", "$6,478,667.00");
+        assertThat(baseline.answer()).contains("Baseline · All products · all warehouses", "340,484 forecast units", "Freight-first: 71 transfers", "$6,522,107.00", "Data-driven optimizer:", "Minimum eight-week transfer-plan cost proven");
         assertThat(draft.answer()).contains("Current draft · All products", "%,d of %,d".formatted(planned.fulfilledUnits(), planned.demandUnits()));
         assertThat(draft.scenario()).isNull();
         assertThat(draft.canAdd()).isTrue();

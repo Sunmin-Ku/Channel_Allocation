@@ -19,6 +19,12 @@ One Next.js/TypeScript frontend, one Java 21 Spring Boot 4 modular monolith, and
 
 PostgreSQL is the production database; a file-backed H2 development profile permits verified local work without Docker. SQL migrations and JDBC persistence must work on both; PostgreSQL integration checks are required before declaring deployment ready. PostgreSQL runs in Compose on EC2 for v1; RDS is the deferred production upgrade (see AWS section). No vector database or model training is required. Semantic search can be added later if exact scoped retrieval is insufficient.
 
+## Lowest-cost full-service transfers
+
+A portfolio request keeps the draft’s purchase-order decisions fixed and lets the planner review revisions to any transfer. Each product, warehouse and week must meet its forecast. Java prices freight, ending inventory and overflow, and carries the draft’s PO fees. At full service, lost margin and shortage penalties are zero. Expedited spending can require sign-off.
+
+The optimizer builds an OR-Tools model from the current data. It first solves a linear relaxation with shipment timing, shared dock limits and carrier caps. If needed it enforces whole units, pallet ceilings and the action limit with a mixed-integer solve. A feasible integer plan that attains the relaxation’s lower bound is also optimal under the checked constraints. Java replays the result and requires full service and the same total cost before offering it to the planner. A time limit can leave an open cost gap. The chat distinguishes that outcome from proven infeasibility or a proven minimum. Narrow product and regional reviews retain their scoped transfer search.
+
 ## Data provenance and import
 
 Import all starter data in Java. Never use Python loaders or AI arithmetic. Store source rows with snapshot identity as raw JSON; typed domain objects are rebuilt in memory from the source files at startup. Rules, drafts and the approval ledger get their own typed tables. Validate required headers, numeric ranges, foreign keys, uniqueness, horizon completeness and PO reconciliation. Hash file contents to identify an immutable snapshot. A repeated import of the same snapshot does not duplicate records; a failed import must not publish a partially ready snapshot.

@@ -20,17 +20,12 @@ public class PlanningService {
     private final SimulationEngine engine=new SimulationEngine();
     private final String backendVersion;
     private final RuleRepository rules;
-    private record WorkedExample(String snapshotId, List<Action> actions) {}
-    private final WorkedExample example;
     private record Context(OperationalPolicy policy,Result baseline) {}
     private volatile Context cached;
 
-    public PlanningService(DataService data, RuleRepository rules, tools.jackson.databind.ObjectMapper json) throws IOException {
+    public PlanningService(DataService data, RuleRepository rules) throws IOException {
         this.data=data;
         this.rules=rules;
-        try (var input = new ClassPathResource("plans/full-service-example.json").getInputStream()) {
-            example = json.readValue(input, WorkedExample.class);
-        }
         var build = new Properties();
         try (var input = new ClassPathResource("META-INF/workbench-version.properties").getInputStream()) {
             build.load(input);
@@ -139,7 +134,7 @@ public class PlanningService {
     public record FulfillmentPlan(List<TransferStep> steps, Comparison result) {}
 
     public record Candidate(String name, FulfillmentPlan plan, List<Integer> remove, long shortUnits, long transferCount) {}
-    public record PlanChoice(Candidate best, List<Candidate> candidates) {}
+    public record PlanChoice(Candidate best, List<Candidate> candidates, String searchStatus) {}
 
     public PlanChoice compareTransfers(List<Action> draft, Comparison start, List<Balance> rows) {
         var c = context();
@@ -147,22 +142,27 @@ public class PlanningService {
         rows.forEach(b -> scopes.add(new Key(b.sku(), b.dc(), b.week())));
         var candidates = new ArrayList<Candidate>();
         candidates.add(score("Current draft", new FulfillmentPlan(List.of(), start), List.of(), draft, scopes));
+        String searchStatus = "Scoped results compare feasible transfer strategies. Ask about all products and warehouses for portfolio cost optimization.";
         if (c.policy.version == start.ruleVersion() && "VERIFIED".equals(start.ruleStatus())) {
             candidates.add(score("Freight-first", buildTransfers(draft, start, rows, c, false), List.of(), draft, scopes));
             candidates.add(score("Earlier standard replenishment", buildTransfers(draft, start, rows, c, true), List.of(), draft, scopes));
-            if (example.snapshotId().equals(start.snapshotId())) {
-                var scoped = example.actions().stream().filter(a -> scopes.contains(new Key(a.sku(), a.toDc(), a.week()))).toList();
-                if (!scoped.isEmpty()) {
-                    addExampleCandidate(candidates, scoped, draft, start, scopes, c, false);
-                    addExampleCandidate(candidates, scoped, draft, start, scopes, c, true);
+            if (rows.size() == start.balances().size()) {
+                int poLines = (int) draft.stream().filter(a -> a.type() != ActionType.TRANSFER).count();
+                var solution = TransferOptimizer.solve(data.snapshot(), c.policy, start.balances(), start.planned().costs().poFees(),
+                        com.channelallocation.simulation.CapacityChecks.palletLimits(data.snapshot(), c.baseline), 1000 - poLines);
+                searchStatus = solution.status();
+                if (solution.cost() != null) {
+                    var optimized = replayTransfers(solution, draft, start, scopes, c);
+                    if (optimized != null) candidates.add(optimized);
+                    else searchStatus = "The solver result could not be verified against the simulation. Showing other validated plans.";
                 }
             }
-        }
+        } else searchStatus = "Operational rules changed or need verification. Run the comparison again.";
         var ranking = Comparator.comparingLong(Candidate::shortUnits)
                 .thenComparing(Comparator.comparingLong((Candidate x) -> x.plan().result().planned().fulfilledUnits()).reversed())
                 .thenComparing(x -> x.plan().result().planned().totalCost())
                 .thenComparingLong(Candidate::transferCount).thenComparingInt(x -> x.remove().size());
-        return new PlanChoice(Collections.min(candidates, ranking), candidates);
+        return new PlanChoice(Collections.min(candidates, ranking), candidates, searchStatus);
     }
 
     private Candidate score(String name, FulfillmentPlan plan, List<Integer> remove, List<Action> draft, Set<Key> scopes) {
@@ -172,61 +172,36 @@ public class PlanningService {
         return new Candidate(name, plan, List.copyOf(remove), missing, count);
     }
 
-    private void addExampleCandidate(List<Candidate> candidates, List<Action> template, List<Action> draft,
-                                     Comparison start, Set<Key> scopes, Context c, boolean replace) {
-        // Match shipments by route/week/SKU. PO adjustments and unrelated transfers stay in every candidate.
-        record Shipment(String sku, String from, String to, String mode, int week) {
-            Shipment(Action a) { this(a.sku(), a.fromDc(), a.toDc(), a.mode(), a.week()); }
-        }
-        var needs = new LinkedHashMap<Shipment,Integer>();
-        var destinations = new HashSet<Map.Entry<String,String>>();
-        for (var a : template) {
-            needs.merge(new Shipment(a), a.units(), Integer::sum);
-            destinations.add(Map.entry(a.sku(), a.toDc()));
-        }
-        var kept = new ArrayList<Action>();
+    private Candidate replayTransfers(TransferOptimizer.Solution solution, List<Action> draft, Comparison start,
+                                      Set<Key> scopes, Context c) {
+        var remaining = new LinkedHashMap<Action,Integer>();
+        solution.transfers().forEach(a -> remaining.merge(a, 1, Integer::sum));
+        var combined = new ArrayList<Action>();
         var remove = new ArrayList<Integer>();
         for (int i = 0; i < draft.size(); i++) {
             var a = draft.get(i);
-            if (a.type() == ActionType.TRANSFER && destinations.contains(Map.entry(a.sku(), a.toDc()))) {
-                var key = new Shipment(a);
-                int needed = needs.getOrDefault(key, 0);
-                if (replace && a.units() > needed) { remove.add(i); continue; }
-                needs.put(key, Math.max(0, needed - a.units()));
+            if (a.type() == ActionType.TRANSFER) {
+                int count = remaining.getOrDefault(a, 0);
+                if (count == 0) { remove.add(i); continue; }
+                remaining.put(a, count - 1);
             }
-            kept.add(a);
+            combined.add(a);
         }
-        if (replace && remove.isEmpty()) return;
         var steps = new ArrayList<TransferStep>();
-        needs.forEach((key, units) -> {
-            if (units == 0) return;
-            var rate = data.snapshot().rates().get(new Lane(key.from(), key.to(), key.mode()));
-            var a = new Action(ActionType.TRANSFER, key.sku(), key.from(), key.to(), key.mode(), key.week(), units, null);
-            kept.add(a);
-            steps.add(new TransferStep(a, key.week() + rate.lag(), rate.freight().multiply(BigDecimal.valueOf(units))));
+        remaining.forEach((a, count) -> {
+            var rate = data.snapshot().rates().get(new Lane(a.fromDc(), a.toDc(), a.mode()));
+            for (int i = 0; i < count; i++) {
+                combined.add(a);
+                steps.add(new TransferStep(a, a.week() + rate.lag(), rate.freight().multiply(BigDecimal.valueOf(a.units()))));
+            }
         });
-        if (kept.size() > 1000 || (steps.isEmpty() && remove.isEmpty())) return;
         try {
-            var result = simulate(start.snapshotId(), 0, kept, c);
-            // A PO edit or earlier transfer can leave different gaps than the worked example.
-            var residuals = result.balances().stream().filter(b -> b.shortUnits() > 0
-                    && scopes.contains(new Key(b.sku(), b.dc(), b.week()))).toList();
-            if (!residuals.isEmpty()) {
-                var repair = buildTransfers(kept, result, residuals, c, false);
-                steps.addAll(repair.steps());
-                result = repair.result();
-            }
-            var beforeOutside = new HashMap<Key,Integer>();
-            for (var b : start.balances()) {
-                var key = new Key(b.sku(), b.dc(), b.week());
-                if (!scopes.contains(key)) beforeOutside.put(key, b.shortUnits());
-            }
-            if (result.balances().stream().anyMatch(b -> b.shortUnits() >
-                    beforeOutside.getOrDefault(new Key(b.sku(), b.dc(), b.week()), Integer.MAX_VALUE))) return;
-            candidates.add(score(replace ? "Worked example (revise listed transfers)" : "Worked example",
-                    new FulfillmentPlan(List.copyOf(steps), result), remove, draft, scopes));
-        } catch (com.channelallocation.simulation.PlanValidationException infeasible) {
-            // A changed draft or rule set can invalidate the historical example.
+            var result = simulate(start.snapshotId(), 0, combined, c);
+            if (result.planned().fulfilledUnits() != result.planned().demandUnits()
+                    || result.planned().totalCost().compareTo(solution.cost()) != 0) return null;
+            return score("Data-driven optimizer", new FulfillmentPlan(steps, result), remove, draft, scopes);
+        } catch (com.channelallocation.simulation.PlanValidationException invalid) {
+            return null;
         }
     }
 
