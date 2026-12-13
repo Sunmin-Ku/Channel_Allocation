@@ -240,6 +240,8 @@ export default function Workbench() {
             void simulate(proposed);
           }}/>
       </section>}
+      <section aria-labelledby="allocation-workbench-title">
+      <h2 id="allocation-workbench-title" className="workbench-heading">Allocation workbench</h2>
       <nav className="workflow-nav" aria-label="Planning progress"><ol className="workflow-steps">
         {["Regional issues", "Choose product", "Adjustments", "Results"].map((label, index) => {
           const step = index + 1;
@@ -293,6 +295,7 @@ export default function Workbench() {
         <AllocationLedger revision={ledgerRevision}/>
         <footer><button onClick={() => setMessageReview(!messageReview)} aria-expanded={messageReview}>Review operations messages</button><details><summary>Technical details &amp; sources</summary><p className="backend-version">Backend {portfolio.backendVersion ?? "version unavailable"}</p><p>Snapshot <code>{portfolio.snapshotId.slice(0,12)}</code> · engine {portfolio.engineVersion}</p>{Object.entries(portfolio.sourceCounts).map(([file,n])=><div key={file}><code>{file}</code> — {count(n)} records</div>)}</details></footer>
       </>}
+      </section>
     </main></div>
     {messageReview && <aside className="assistant" aria-label="Operations message review"><div className="section-heading"><h2>Operations message review</h2><button onClick={()=>setMessageReview(false)}>Close</button></div><AddOpsMessage published={()=>{version.current++;setComparison(null);setStatus(actions.length?"stale":"idle");void load();}}/><MessageReview /><button onClick={()=>{setMessageReview(false);document.getElementById("draft")?.scrollIntoView({behavior:"smooth"});}}>Continue with manual planning</button></aside>}
   </div>;
