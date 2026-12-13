@@ -162,7 +162,7 @@ public class PlannerChatController {
                                 + " (" + c.source() + ").").findFirst().orElse("No verified carrier limit matched this lane and week.");
                 var balance = simulation.balances().stream().filter(b -> b.sku().equals(sku) && b.dc().equals(toDc) && b.week() == week)
                         .findFirst().orElseThrow();
-                String answer = "%s %s Arrival is W%d. %s is short %,d units of this product in W%d. Approval checks are still pending."
+                String answer = "%s %s Arrival is W%d. %s is short %,d units of this product in W%d. Review the simulation and save the draft before approval."
                         .formatted(label, carrier, arrival, toDc, balance.shortUnits(), week);
                 if (explainSavings) answer = label + " " + costSummary(simulation);
                 result = new Reply(answer, action, true);

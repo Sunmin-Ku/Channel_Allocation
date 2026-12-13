@@ -26,7 +26,11 @@ public final class SimulationEngine {
     private record ItemDc(String sku,String dc) {}
     private record DcWeek(String dc,int week) {}
 
+    public static BigDecimal poFee(boolean pull,int units){ return BigDecimal.valueOf(pull?55:12).multiply(BigDecimal.valueOf(units)); }
     public Result simulate(Snapshot snapshot,List<Action> actions) {
+        return simulate(snapshot, actions, null);
+    }
+    public Result simulate(Snapshot snapshot,List<Action> actions,OperationalPolicy policy) {
         if(actions==null)actions=List.of();
         var errors=new ArrayList<Violation>();
         if(actions.size()>1000)throw new PlanValidationException(List.of(new Violation("TOO_MANY_ACTIONS","At most 1,000 actions per simulation",null)));
@@ -61,7 +65,7 @@ public final class SimulationEngine {
                 if(a.week()!=null&&a.week()!=actionWeek){errors.add(new Violation("INVALID_ACTION_WEEK","This PO action is billed in W"+actionWeek,i));continue;}
                 poDelta.merge(new Key(po.sku(),po.dc(),po.week()),-a.units(),Math::addExact);
                 if(pull)poDelta.merge(new Key(po.sku(),po.dc(),actionWeek),a.units(),Math::addExact);else deferred=Math.addExact(deferred,a.units());
-                poFees.merge(new Key(po.sku(),po.dc(),actionWeek),BigDecimal.valueOf(pull?55:12).multiply(BigDecimal.valueOf(a.units())),BigDecimal::add);
+                poFees.merge(new Key(po.sku(),po.dc(),actionWeek),poFee(pull,a.units()),BigDecimal::add);
             }
         }
         if(!errors.isEmpty())throw new PlanValidationException(errors);
@@ -83,7 +87,7 @@ public final class SimulationEngine {
                 BigDecimal avg=averages.get(itemDc),excess=BigDecimal.valueOf(ending).subtract(avg.multiply(BigDecimal.TEN)).max(ZERO);
                 BigDecimal wos=avg.signum()==0?null:BigDecimal.valueOf(ending).divide(avg,4,RoundingMode.HALF_UP);
                 Costs costs=new Costs(sku.margin().multiply(BigDecimal.valueOf(shortUnits)),ZERO,freight.getOrDefault(key,ZERO),poFees.getOrDefault(key,ZERO),
-                        sku.holding().multiply(BigDecimal.valueOf(ending)),sku.overflow().multiply(excess));
+                        sku.holding().multiply(BigDecimal.valueOf(ending)),(policy==null?sku.overflow():policy.overflow(dcId,week,sku.overflow())).multiply(excess));
                 weekRows.add(new Balance(skuId,dcId,week,opening,receipts,priorArrivals+sameWeek,departures,input.demand(),fulfilled,shortUnits,ending,wos,excess,costs));
                 last.put(itemDc,ending);
             }

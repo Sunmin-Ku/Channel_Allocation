@@ -1,0 +1,544 @@
+{
+  "messageHash" : "6189dcfb50e21da112f3e4583de467100b1398ca4f1fdcd67cae3da19f1f2653",
+  "model" : "claude-sonnet-5-5",
+  "version" : "operations-v1",
+  "byBody" : {
+    "064fd3bfb66b0a0b3e66a7dcf36bcd32f4a95394f6b0d3861ac672a2dc8d7c97" : {
+      "rules" : [ {
+        "kind" : "LANE_CAP",
+        "fromDc" : "West",
+        "dc" : "Southeast",
+        "mode" : "Standard_LTL",
+        "sku" : "*",
+        "po" : "*",
+        "port" : "*",
+        "status" : "*",
+        "operation" : "*",
+        "firstWeek" : 34,
+        "lastWeek" : 34,
+        "value" : 350,
+        "supersedes" : null,
+        "quote" : "limits W34 West -> Southeast Standard_LTL freight to a hard combined cap of 350 units across all SKUs"
+      } ]
+    },
+    "0781d4a62413a7b3fd0ed3fa001cf209de1b6aa58f48a4ba244b0eb0f0136bfc" : {
+      "rules" : [ ]
+    },
+    "13fed55070c59cdba802b5f64ce4818b2027b5f4cc662b4609fddf3577828dd1" : {
+      "rules" : [ ]
+    },
+    "170adc86da9fd54764159d6c2ab48afa158cbb7133886f22ad3c74df94e991f6" : {
+      "rules" : [ {
+        "kind" : "LANE_CAP",
+        "fromDc" : "*",
+        "dc" : "*",
+        "mode" : "Standard_LTL",
+        "sku" : "*",
+        "po" : "*",
+        "port" : "*",
+        "status" : "*",
+        "operation" : "*",
+        "firstWeek" : 35,
+        "lastWeek" : 41,
+        "value" : null,
+        "supersedes" : null,
+        "quote" : "normal uncapped Standard_LTL equipment availability across all 20 directed DC lanes from W35 through W41"
+      } ]
+    },
+    "1a8b0fb448b1d9b04f94f793d1478b4682148473369ecfffaddc529817eeb41a" : {
+      "rules" : [ ]
+    },
+    "1e3f9eb79544686b8d66ea7b3e74049d49f1701582586f952354ff31b8285f54" : {
+      "rules" : [ {
+        "kind" : "ADVISORY",
+        "fromDc" : "*",
+        "dc" : "Northeast",
+        "mode" : "*",
+        "sku" : "AP-RF01",
+        "po" : "*",
+        "port" : "*",
+        "status" : "*",
+        "operation" : "*",
+        "firstWeek" : 35,
+        "lastWeek" : 36,
+        "value" : null,
+        "supersedes" : null,
+        "quote" : "AP-RF01, AP-LA01, and AP-RF02 are front-page hero SKUs in Apex Retail's W35-W36 circular across Northeast stores"
+      }, {
+        "kind" : "ADVISORY",
+        "fromDc" : "*",
+        "dc" : "Northeast",
+        "mode" : "*",
+        "sku" : "AP-LA01",
+        "po" : "*",
+        "port" : "*",
+        "status" : "*",
+        "operation" : "*",
+        "firstWeek" : 35,
+        "lastWeek" : 36,
+        "value" : null,
+        "supersedes" : null,
+        "quote" : "AP-RF01, AP-LA01, and AP-RF02 are front-page hero SKUs in Apex Retail's W35-W36 circular across Northeast stores"
+      }, {
+        "kind" : "ADVISORY",
+        "fromDc" : "*",
+        "dc" : "Northeast",
+        "mode" : "*",
+        "sku" : "AP-RF02",
+        "po" : "*",
+        "port" : "*",
+        "status" : "*",
+        "operation" : "*",
+        "firstWeek" : 35,
+        "lastWeek" : 36,
+        "value" : null,
+        "supersedes" : null,
+        "quote" : "AP-RF01, AP-LA01, and AP-RF02 are front-page hero SKUs in Apex Retail's W35-W36 circular across Northeast stores"
+      } ]
+    },
+    "1f387225f28542b90a22bcb2ce3afa2be646797379e5828eab8c756fd53ee293" : {
+      "rules" : [ ]
+    },
+    "28eca5de78e2d6f1b07342c776c3732a71d427f7fdaa134f89b138dc06b9a048" : {
+      "rules" : [ {
+        "kind" : "LANE_CAP",
+        "fromDc" : "West",
+        "dc" : "Northeast",
+        "mode" : "Standard_LTL",
+        "sku" : "*",
+        "po" : "*",
+        "port" : "*",
+        "status" : "*",
+        "operation" : "*",
+        "firstWeek" : 34,
+        "lastWeek" : 34,
+        "value" : 650,
+        "supersedes" : "MSG-014",
+        "quote" : "W34 West -> Northeast Standard_LTL hard cap is raised from 500 units to 650 units"
+      }, {
+        "kind" : "LANE_CAP",
+        "fromDc" : "West",
+        "dc" : "Northeast",
+        "mode" : "Standard_LTL",
+        "sku" : "*",
+        "po" : "*",
+        "port" : "*",
+        "status" : "*",
+        "operation" : "*",
+        "firstWeek" : 35,
+        "lastWeek" : 35,
+        "value" : null,
+        "supersedes" : null,
+        "quote" : "Cap lifts completely in W35"
+      } ]
+    },
+    "2ae0df41575bc0ffe9bef8da1bea3ae0072a9f1b9b25b0c090c9216e72023a7c" : {
+      "rules" : [ ]
+    },
+    "2f5fade421a669a57e0b435ece0e903607d715f966099b7fd8c0d7c8dc2954f6" : {
+      "rules" : [ ]
+    },
+    "30d38e1a87b0ad71cb1c1caebf8d06456c4583899e991a1fca439e6fd7a297d8" : {
+      "rules" : [ ]
+    },
+    "39094ba573600993b8101ceb85abf68761153f42482c91c178facfe07997386f" : {
+      "rules" : [ {
+        "kind" : "ADVISORY",
+        "fromDc" : "*",
+        "dc" : "Southwest",
+        "mode" : "*",
+        "sku" : "*",
+        "po" : "*",
+        "port" : "*",
+        "status" : "*",
+        "operation" : "*",
+        "firstWeek" : 34,
+        "lastWeek" : 41,
+        "value" : null,
+        "supersedes" : null,
+        "quote" : "Please preserve Southwest DC's opening inventory on AP-DW01 (500u) and AP-CK01 (420u)"
+      }, {
+        "kind" : "ADVISORY",
+        "fromDc" : "*",
+        "dc" : "Southwest",
+        "mode" : "*",
+        "sku" : "AP-DW01",
+        "po" : "*",
+        "port" : "*",
+        "status" : "*",
+        "operation" : "*",
+        "firstWeek" : 39,
+        "lastWeek" : 40,
+        "value" : null,
+        "supersedes" : null,
+        "quote" : "Fall Refresh demand spikes in W39-W40 (220u/200u on AP-DW01)"
+      } ]
+    },
+    "447bc012e97d7244abb95cff78e9ffbfe61622e3805a43bc2cad1ac53b4a814f" : {
+      "rules" : [ ]
+    },
+    "478627bd6222776f7f14ba3ce648320f403aaedf2a0dc891c80f6466f923df4a" : {
+      "rules" : [ ]
+    },
+    "50decb1aabe94bc3f4c5f64c32cb8fbe14706cfb2939ad744ba4648278a2c557" : {
+      "rules" : [ ]
+    },
+    "554e425533d6b7d0dd01c26bcb01c4f7c0bdade6f5045b4e9d044f30474d6692" : {
+      "rules" : [ {
+        "kind" : "ADVISORY",
+        "fromDc" : "Midwest",
+        "dc" : "Northeast",
+        "mode" : "*",
+        "sku" : "*",
+        "po" : "*",
+        "port" : "*",
+        "status" : "*",
+        "operation" : "*",
+        "firstWeek" : 34,
+        "lastWeek" : 37,
+        "value" : null,
+        "supersedes" : null,
+        "quote" : "Do not treat Midwest DC's opening stock on AP-RF01 (600u) or AP-LA01 (540u) as free surplus to rescue Northeast in W34"
+      } ]
+    },
+    "580f9125876744e0b480d6153a6d53683ccfb05f8b3a9dfdf3d4746e59026e8c" : {
+      "rules" : [ {
+        "kind" : "ADVISORY",
+        "fromDc" : "*",
+        "dc" : "*",
+        "mode" : "*",
+        "sku" : "*",
+        "po" : "*",
+        "port" : "*",
+        "status" : "*",
+        "operation" : "*",
+        "firstWeek" : 34,
+        "lastWeek" : 41,
+        "value" : null,
+        "supersedes" : null,
+        "quote" : "All six EOL SKUs (*20 across every category) have zero scheduled replenishment POs and are locked against factory pull-forwards."
+      } ]
+    },
+    "59acbc781a882006069d7b026ef6665da08c0c44d3b86b2236cbec3bce1eff88" : {
+      "rules" : [ ]
+    },
+    "5c134e3fb1da9c2bae017cc853b6bc29e4a8fdc3d29608c55b8336afa498122e" : {
+      "rules" : [ {
+        "kind" : "ADVISORY",
+        "fromDc" : "*",
+        "dc" : "West",
+        "mode" : "*",
+        "sku" : "*",
+        "po" : "*",
+        "port" : "*",
+        "status" : "*",
+        "operation" : "*",
+        "firstWeek" : 34,
+        "lastWeek" : 41,
+        "value" : null,
+        "supersedes" : null,
+        "quote" : "Western stores enforce our strict 97% OTIF compliance SLA ($72/unit short, 1.5x promo multiplier) through W41"
+      }, {
+        "kind" : "ADVISORY",
+        "fromDc" : "*",
+        "dc" : "West",
+        "mode" : "*",
+        "sku" : "*",
+        "po" : "*",
+        "port" : "*",
+        "status" : "*",
+        "operation" : "*",
+        "firstWeek" : 34,
+        "lastWeek" : 41,
+        "value" : null,
+        "supersedes" : null,
+        "quote" : "Maintain >= 2.5w safety stock in West DC after scheduling outbound transfers and West PO deferrals"
+      } ]
+    },
+    "5e8f6e8c38851a13bca468925374ec98c5041fcaf43812c2aa1ca9b38d5bcf27" : {
+      "rules" : [ {
+        "kind" : "ADVISORY",
+        "fromDc" : "*",
+        "dc" : "Southeast",
+        "mode" : "*",
+        "sku" : "AP-DW01",
+        "po" : "*",
+        "port" : "*",
+        "status" : "*",
+        "operation" : "*",
+        "firstWeek" : 35,
+        "lastWeek" : 36,
+        "value" : null,
+        "supersedes" : null,
+        "quote" : "AP-DW01 and AP-CK01 as zero-grace hero SKUs"
+      }, {
+        "kind" : "ADVISORY",
+        "fromDc" : "*",
+        "dc" : "Southeast",
+        "mode" : "*",
+        "sku" : "AP-CK01",
+        "po" : "*",
+        "port" : "*",
+        "status" : "*",
+        "operation" : "*",
+        "firstWeek" : 35,
+        "lastWeek" : 36,
+        "value" : null,
+        "supersedes" : null,
+        "quote" : "AP-DW01 and AP-CK01 as zero-grace hero SKUs"
+      }, {
+        "kind" : "ADVISORY",
+        "fromDc" : "*",
+        "dc" : "Southeast",
+        "mode" : "*",
+        "sku" : "AP-DW01",
+        "po" : "*",
+        "port" : "*",
+        "status" : "*",
+        "operation" : "*",
+        "firstWeek" : 39,
+        "lastWeek" : 40,
+        "value" : null,
+        "supersedes" : null,
+        "quote" : "AP-DW01 and AP-CK01 as zero-grace hero SKUs"
+      }, {
+        "kind" : "ADVISORY",
+        "fromDc" : "*",
+        "dc" : "Southeast",
+        "mode" : "*",
+        "sku" : "AP-CK01",
+        "po" : "*",
+        "port" : "*",
+        "status" : "*",
+        "operation" : "*",
+        "firstWeek" : 39,
+        "lastWeek" : 40,
+        "value" : null,
+        "supersedes" : null,
+        "quote" : "AP-DW01 and AP-CK01 as zero-grace hero SKUs"
+      } ]
+    },
+    "5f6b379d7d95272ac2033c6523e1d0c1596ebb002d692834003a28cb16035595" : {
+      "rules" : [ ]
+    },
+    "7e9dda51eb7933384dbb64351ac832b26785fc4532f67ae347ea83369b689665" : {
+      "rules" : [ ]
+    },
+    "8f37f7cf7966318815909e7d4bdbea45389921ef82962a34d250871144e345f3" : {
+      "rules" : [ ]
+    },
+    "91d2d7aec38a8822011767d947640590cf33a3f8f942a2e728bb723a39490183" : {
+      "rules" : [ ]
+    },
+    "97d8122438611706655894bed71faa822549499327d748b952e498604688fb01" : {
+      "rules" : [ ]
+    },
+    "a8e40bae349bc764085f7a9228879b339eb05e3f819595b277059ad1429e5b70" : {
+      "rules" : [ ]
+    },
+    "ada74a2f4eb248f36a28eb2e5eff0b93435c48041aaf3991e2b7a8970076504c" : {
+      "rules" : [ ]
+    },
+    "b0e92a569e0728109e85f687fba22a09438cbf56224879fa93750070aa8a362d" : {
+      "rules" : [ ]
+    },
+    "b276788b4480d83845ded5bb55439716da4ab5c8b8ecf288afa96ec54b993d40" : {
+      "rules" : [ ]
+    },
+    "c23d0a09a816875cd9b66d9d76512d7ddfe911fe8befa0ab8026a2b22cf10c55" : {
+      "rules" : [ ]
+    },
+    "d208b4bfe91929044f74ba66f40fa06db6de9fb4d0cedbf3fc8fe70fd921071e" : {
+      "rules" : [ {
+        "kind" : "ADVISORY",
+        "fromDc" : "*",
+        "dc" : "Midwest",
+        "mode" : "*",
+        "sku" : "*",
+        "po" : "*",
+        "port" : "*",
+        "status" : "*",
+        "operation" : "PULL_FORWARD",
+        "firstWeek" : 34,
+        "lastWeek" : 41,
+        "value" : null,
+        "supersedes" : null,
+        "quote" : "do NOT pull forward extra Midwest POs based on recent sell-in"
+      } ]
+    },
+    "dce92058ff798c01a7372dedc7e8b3aea91ecb9205693ec87003b48b697e30aa" : {
+      "rules" : [ {
+        "kind" : "EXPEDITE_THRESHOLD",
+        "fromDc" : "*",
+        "dc" : "*",
+        "mode" : "*",
+        "sku" : "*",
+        "po" : "*",
+        "port" : "*",
+        "status" : "*",
+        "operation" : "*",
+        "firstWeek" : 34,
+        "lastWeek" : 41,
+        "value" : 18000,
+        "supersedes" : null,
+        "quote" : "Whenever total Expedited_Team freight in any single planning week exceeds $18,000 across the network, planners must attach a written VP sign-off summary"
+      } ]
+    },
+    "dcf7e3e71febfe7ab39f1251d125720e2a8fa28e4e78cc2263902192d1d56de3" : {
+      "rules" : [ ]
+    },
+    "de5483e1ee6e67a05b352db12abbf3d5be33eed7f62f7ce9e0ee6904330d06c9" : {
+      "rules" : [ ]
+    },
+    "dfbca05e610ea336940e08d36ef19453f0569a7271bbfab7c9ea0484bd75b39c" : {
+      "rules" : [ {
+        "kind" : "PO_LOCK",
+        "fromDc" : "*",
+        "dc" : "Northeast",
+        "mode" : "*",
+        "sku" : "*",
+        "po" : "*",
+        "port" : "*",
+        "status" : "On Water",
+        "operation" : "*",
+        "firstWeek" : 34,
+        "lastWeek" : 34,
+        "value" : null,
+        "supersedes" : null,
+        "quote" : "all W34 factory POs flagged On Water or Port Dwell heading to Northeast or Southeast cannot be expedited from port or deferred"
+      }, {
+        "kind" : "PO_LOCK",
+        "fromDc" : "*",
+        "dc" : "Northeast",
+        "mode" : "*",
+        "sku" : "*",
+        "po" : "*",
+        "port" : "*",
+        "status" : "Port Dwell",
+        "operation" : "*",
+        "firstWeek" : 34,
+        "lastWeek" : 34,
+        "value" : null,
+        "supersedes" : null,
+        "quote" : "all W34 factory POs flagged On Water or Port Dwell heading to Northeast or Southeast cannot be expedited from port or deferred"
+      }, {
+        "kind" : "PO_LOCK",
+        "fromDc" : "*",
+        "dc" : "Southeast",
+        "mode" : "*",
+        "sku" : "*",
+        "po" : "*",
+        "port" : "*",
+        "status" : "On Water",
+        "operation" : "*",
+        "firstWeek" : 34,
+        "lastWeek" : 34,
+        "value" : null,
+        "supersedes" : null,
+        "quote" : "all W34 factory POs flagged On Water or Port Dwell heading to Northeast or Southeast cannot be expedited from port or deferred"
+      }, {
+        "kind" : "PO_LOCK",
+        "fromDc" : "*",
+        "dc" : "Southeast",
+        "mode" : "*",
+        "sku" : "*",
+        "po" : "*",
+        "port" : "*",
+        "status" : "Port Dwell",
+        "operation" : "*",
+        "firstWeek" : 34,
+        "lastWeek" : 34,
+        "value" : null,
+        "supersedes" : null,
+        "quote" : "all W34 factory POs flagged On Water or Port Dwell heading to Northeast or Southeast cannot be expedited from port or deferred"
+      }, {
+        "kind" : "ADVISORY",
+        "fromDc" : "*",
+        "dc" : "West",
+        "mode" : "*",
+        "sku" : "*",
+        "po" : "*",
+        "port" : "*",
+        "status" : "Factory Scheduled",
+        "operation" : "*",
+        "firstWeek" : 34,
+        "lastWeek" : 41,
+        "value" : null,
+        "supersedes" : null,
+        "quote" : "Adjust W34-W41 West factory POs (Factory Scheduled) and inter-DC transfers instead."
+      } ]
+    },
+    "e2cda976182602af37c91fe8fe13fb52cde392881528e8299db74f9ff0b43d66" : {
+      "rules" : [ ]
+    },
+    "e9115b826ef2b62b6574e9e0bb7e25b11cc0fa7933f159a05756d60386b6eb67" : {
+      "rules" : [ ]
+    },
+    "ed86bf4e642c662bd8ce6f337368b7e0fe4f2780cd2799df777342568cf819e9" : {
+      "rules" : [ ]
+    },
+    "f1a68e1c8ebe4f99170d47cc8a359f5552f4b0e6596001d096425d949a6f021b" : {
+      "rules" : [ ]
+    },
+    "f282bb1e33a48a7d42b1d3470d47e67fce956b2c6b587e725aad12584e2902c4" : {
+      "rules" : [ ]
+    },
+    "f3a7a9ad4a41f8bee7df34211b0d0110c788aba3429c7eda758b7d203c3b25c9" : {
+      "rules" : [ ]
+    },
+    "f3c8b0f33fd6f99064db690593f0a70f5f5afc9102f02a84372572e5c9ad0ec0" : {
+      "rules" : [ {
+        "kind" : "OVERFLOW_RATE",
+        "fromDc" : "*",
+        "dc" : "West",
+        "mode" : "*",
+        "sku" : "*",
+        "po" : "*",
+        "port" : "*",
+        "status" : "*",
+        "operation" : "*",
+        "firstWeek" : 34,
+        "lastWeek" : 41,
+        "value" : 6,
+        "supersedes" : null,
+        "quote" : "$6/unit/week 3PL overflow surcharge on excess units above 10.0w"
+      }, {
+        "kind" : "ADVISORY",
+        "fromDc" : "*",
+        "dc" : "West",
+        "mode" : "*",
+        "sku" : "*",
+        "po" : "*",
+        "port" : "*",
+        "status" : "*",
+        "operation" : "DEFER",
+        "firstWeek" : 34,
+        "lastWeek" : 41,
+        "value" : null,
+        "supersedes" : null,
+        "quote" : "Defer excess W34-W41 West factory POs while transferring stock East."
+      } ]
+    },
+    "f5ab261054ca5846f82a70b88ce5b536d629c664f835f17ebb1be45c09eae8db" : {
+      "rules" : [ {
+        "kind" : "LANE_CAP",
+        "fromDc" : "West",
+        "dc" : "Northeast",
+        "mode" : "Standard_LTL",
+        "sku" : "*",
+        "po" : "*",
+        "port" : "*",
+        "status" : "*",
+        "operation" : "*",
+        "firstWeek" : 34,
+        "lastWeek" : 34,
+        "value" : 500,
+        "supersedes" : null,
+        "quote" : "capping W34 West -> Northeast Standard_LTL freight at 500 units combined across all SKUs"
+      } ]
+    },
+    "fd8152852da935b3e81d8305b6e1c8235896b5a373a9b73e187c08b15e543b7e" : {
+      "rules" : [ ]
+    }
+  }
+}

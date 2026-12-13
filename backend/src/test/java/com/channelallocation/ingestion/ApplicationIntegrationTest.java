@@ -35,7 +35,7 @@ class ApplicationIntegrationTest {
     }
     @Test void manualPortfolioWorksWithoutAnyModelKey() throws Exception {
         mvc.perform(get("/api/portfolio")).andExpect(status().isOk()).andExpect(jsonPath("$.products.length()").value(120))
-                .andExpect(jsonPath("$.ruleStatus").value("PENDING_EXTRACTION")).andExpect(header().exists("X-Request-Id"));
+                .andExpect(jsonPath("$.ruleStatus").value("VERIFIED")).andExpect(header().exists("X-Request-Id"));
     }
     @Test void regionalProductBreakdownsReconcileToRegionalTotals() {
         var portfolio = planning.portfolio();
