@@ -169,7 +169,7 @@ public class PlannerChatController {
                                 .formatted(candidate.name(), candidate.transferCount(), candidate.shortUnits(),
                                         totals.costs().freight(), totals.totalCost());
                     }
-                    answer += "\nRecommended: %s. Ranked by scoped fulfillment, then network fulfillment, then total W34–W41 cost.".formatted(best.name());
+                    answer += "\nRecommended: %s. Ranked by scoped fulfillment, then network fulfillment, then total W34–W41 cost, then fewest transfer lines.".formatted(best.name());
                     answer += "\n" + choice.searchStatus();
                     var costs = projected.costs();
                     for (var other : choice.candidates()) {

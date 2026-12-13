@@ -109,7 +109,7 @@ class ApplicationIntegrationTest {
                 "AP-RF01", "West", "Northeast", "Standard_LTL", 34, 450, null);
         var draft = chat.chat(new PlannerChatController.Request(snapshot, question, null, List.of(), List.of(move)));
         var planned = planning.simulate(snapshot, 0, List.of(move)).planned();
-        assertThat(baseline.answer()).contains("Baseline · All products · all warehouses", "340,484 forecast units", "Freight-first: 71 transfers", "$6,522,107.00", "Data-driven optimizer:", "Minimum eight-week transfer-plan cost proven");
+        assertThat(baseline.answer()).contains("Baseline · All products · all warehouses", "340,484 forecast units", "Freight-first: 71 transfers", "$6,522,107.00", "Data-driven optimizer:", "Minimum eight-week transfer-plan cost proven", "Fewest transfers at that cost: 38 (proven).", "Equal-count plans use a fixed shipment order.");
         assertThat(draft.answer()).contains("Current draft · All products", "%,d of %,d".formatted(planned.fulfilledUnits(), planned.demandUnits()));
         assertThat(draft.scenario()).isNull();
         assertThat(draft.canAdd()).isTrue();
@@ -120,7 +120,8 @@ class ApplicationIntegrationTest {
             var result = planning.simulate(snapshot, 0, actions);
             assertThat(result.planned().fulfilledUnits()).as(reply.answer()).isEqualTo(result.planned().demandUnits());
             assertThat(reply.answer()).contains("100.00%", "0 still short");
-            if (reply == baseline) assertThat(result.planned().totalCost()).isLessThanOrEqualTo(new java.math.BigDecimal("6478667"));
+            assertThat(actions).hasSize(38);
+            assertThat(result.planned().totalCost()).isEqualByComparingTo("6457117");
         }
     }
 

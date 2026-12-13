@@ -141,6 +141,7 @@ public class PlanningService {
         var scopes = new HashSet<Key>();
         rows.forEach(b -> scopes.add(new Key(b.sku(), b.dc(), b.week())));
         var candidates = new ArrayList<Candidate>();
+        Candidate canonical = null;
         candidates.add(score("Current draft", new FulfillmentPlan(List.of(), start), List.of(), draft, scopes));
         String searchStatus = "Scoped results compare feasible transfer strategies. Ask about all products and warehouses for portfolio cost optimization.";
         if (c.policy.version == start.ruleVersion() && "VERIFIED".equals(start.ruleStatus())) {
@@ -153,15 +154,19 @@ public class PlanningService {
                 searchStatus = solution.status();
                 if (solution.cost() != null) {
                     var optimized = replayTransfers(solution, draft, start, scopes, c);
-                    if (optimized != null) candidates.add(optimized);
+                    if (optimized != null) {
+                        candidates.add(optimized);
+                        if (solution.canonical()) canonical = optimized;
+                    }
                     else searchStatus = "The solver result could not be verified against the simulation. Showing other validated plans.";
                 }
             }
         } else searchStatus = "Operational rules changed or need verification. Run the comparison again.";
+        var preferred = canonical;
         var ranking = Comparator.comparingLong(Candidate::shortUnits)
                 .thenComparing(Comparator.comparingLong((Candidate x) -> x.plan().result().planned().fulfilledUnits()).reversed())
                 .thenComparing(x -> x.plan().result().planned().totalCost())
-                .thenComparingLong(Candidate::transferCount).thenComparingInt(x -> x.remove().size());
+                .thenComparingLong(Candidate::transferCount).thenComparing(x -> x != preferred).thenComparingInt(x -> x.remove().size());
         return new PlanChoice(Collections.min(candidates, ranking), candidates, searchStatus);
     }
 

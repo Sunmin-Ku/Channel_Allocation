@@ -14,15 +14,38 @@ import com.channelallocation.simulation.SimulationEngine.Balance;
 
 /** Minimum-cost full-service transfers with the draft's purchase orders held fixed. */
 final class TransferOptimizer {
-    record Solution(List<Action> transfers, BigDecimal cost, String status) {}
-    private record Stock(MPConstraint balance, MPConstraint sameWeek, MPVariable ending, int perPallet) {}
-    private record Shipment(String sku, Rate rate, int week, MPVariable quantity) {}
+    record Solution(List<Action> transfers, BigDecimal cost, String status, boolean minimumCost, boolean canonical) {
+        Solution(List<Action> transfers, BigDecimal cost, String status, boolean minimumCost) { this(transfers,cost,status,minimumCost,false); }
+        Solution(List<Action> transfers, BigDecimal cost, String status) { this(transfers, cost, status, false); }
+    }
+    record Stock(MPConstraint balance, MPConstraint sameWeek, MPVariable ending, MPVariable excess, int perPallet) {}
+    record Shipment(String sku, Rate rate, int week, MPVariable quantity) {}
     private static final double INF = Double.POSITIVE_INFINITY;
     private static final double TOLERANCE = 0.00001;
 
     static Solution solve(Snapshot snapshot, OperationalPolicy policy, List<Balance> balances, BigDecimal poFees,
                           Map<Scope,Long> palletLimits, int availableLines) {
         Loader.loadNativeLibraries();
+        var cost = solveCost(snapshot, policy, balances, poFees, palletLimits, availableLines);
+        if (!cost.minimumCost()) return cost;
+        if (cost.transfers().isEmpty()) return new Solution(List.of(), cost.cost(),
+                cost.status() + " Fewest transfers at that cost: 0 (proven).", true, true);
+        var relaxation = MPSolver.createSolver("GLOP");
+        try {
+            var dock = new HashMap<Scope,MPConstraint>();
+            var stock = buildStockBalances(relaxation, snapshot, policy, balances, dock, palletLimits, Set.of());
+            var shipments = addLanes(relaxation, snapshot, policy, dock, stock, false, false, availableLines);
+            relaxation.setTimeLimit(4000);
+            if (relaxation.solve() == MPSolver.ResultStatus.OPTIMAL)
+                return TransferTieBreaker.refine(relaxation, stock, shipments, balances, palletLimits, poFees, cost);
+            return new Solution(cost.transfers(), cost.cost(), cost.status() + " Minimum transfer count remains unproven.", true);
+        } finally {
+            relaxation.delete();
+        }
+    }
+
+    private static Solution solveCost(Snapshot snapshot, OperationalPolicy policy, List<Balance> balances,
+                                      BigDecimal poFees, Map<Scope,Long> palletLimits, int availableLines) {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(18);
         var constrainedPallets = new HashSet<Scope>();
         boolean integer = false, enforceLines = false;
@@ -74,7 +97,7 @@ final class TransferOptimizer {
                 }
                 return new Solution(List.copyOf(actions), cost, optimal
                         ? "Minimum eight-week transfer-plan cost proven for 100% portfolio fulfillment with the draft’s purchase orders fixed."
-                        : "Feasible full-service plan found. A lower cost may still be possible.");
+                        : "Feasible full-service plan found. A lower cost may still be possible.", optimal);
             } finally {
                 solver.delete();
             }
@@ -104,10 +127,10 @@ final class TransferOptimizer {
             if (previous != null) balance.setCoefficient(previous.ending(), -1);
             var sameWeek = solver.makeConstraint(-INF, b.demand());
             sameWeek.setCoefficient(end, -1);
-            stock.put(key, new Stock(balance, sameWeek, end, sku.palletQuantity()));
             solver.objective().setCoefficient(end, sku.holding().doubleValue());
             double threshold = demandBySku.get(b.sku()).get(b.dc()) * 10.0 / 8;
             var extra = solver.makeNumVar(0, INF, "");
+            stock.put(key, new Stock(balance, sameWeek, end, extra, sku.palletQuantity()));
             var excess = solver.makeConstraint(-INF, threshold);
             excess.setCoefficient(end, 1);
             excess.setCoefficient(extra, -1);

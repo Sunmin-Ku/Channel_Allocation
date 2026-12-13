@@ -40,12 +40,40 @@ class TransferOptimizerTest {
                 35,35,ZERO,null,"closed");
         var limited = new OperationalPolicy(snapshot,2,List.of(new OperationalPolicy.Evidence("closed",Instant.EPOCH,closure)));
         var best = TransferOptimizer.solve(snapshot,limited,balances,ZERO,limits,2);
-        assertThat(best.status()).contains("proven");
+        assertThat(best.canonical()).isTrue();
+        assertThat(best.transfers()).containsExactly(
+                new Action(ActionType.TRANSFER,"A","West","East","Standard_LTL",34,1,null),
+                new Action(ActionType.TRANSFER,"B","West","East","Expedited_Team",36,1,null));
         assertThat(best.cost()).isEqualByComparingTo("11");
         limited.validate(snapshot,best.transfers());
         var replay = engine.simulate(snapshot,best.transfers(),limited);
         assertThat(replay.totalCost()).isEqualByComparingTo(best.cost());
         assertThat(replay.fulfilledUnits()).isEqualTo(2);
         assertThat(TransferOptimizer.solve(snapshot,limited,balances,ZERO,limits,0).status()).contains("infeasible");
+    }
+
+    @Test void roundedCostTiesUseFewestLinesThenTheFirstEligibleRoute() {
+        var sku = new Sku("X","X","","","Active",1,ONE,ZERO,ZERO);
+        var dcs = new LinkedHashMap<String,Dc>();
+        var weeks = new HashMap<Key,WeekInput>();
+        var limits = new HashMap<Scope,Long>();
+        var rates = new LinkedHashMap<Lane,Rate>();
+        // Insert C before B to ensure data iteration order cannot choose the winning route.
+        for (var dc : List.of("C","D","B","A")) {
+            dcs.put(dc,new Dc(dc,dc,ONE,TEN,ONE,20,dc.equals("A") ? 1 : 2));
+            for (int w=34; w<=41; w++) {
+                weeks.put(new Key("X",dc,w),new WeekInput("X",dc,w,
+                        w==34 && !dc.equals("D") ? 2 : 0, w==34 && dc.equals("D") ? 2 : 0,0));
+                limits.put(new Scope(dc,w),20L);
+            }
+            if (!dc.equals("D")) rates.put(new Lane(dc,"D","Expedited_Team"),
+                    new Rate(dc,"D","Expedited_Team",0,new BigDecimal(dc.equals("A") ? ".001" : ".002")));
+        }
+        var snap = new Snapshot("rounding",Map.of("X",sku),dcs,weeks,Map.of(),rates,List.of(),List.of(),List.of(),List.of(),Map.of(),Map.of());
+        var balances = new SimulationEngine().simulate(snap,List.of()).balances();
+        var solution = TransferOptimizer.solve(snap,new OperationalPolicy(snap,1,List.of()),balances,ZERO,limits,10);
+        assertThat(solution.cost()).isEqualByComparingTo("0.00");
+        assertThat(solution.canonical()).isTrue();
+        assertThat(solution.transfers()).containsExactly(new Action(ActionType.TRANSFER,"X","B","D","Expedited_Team",34,2,null));
     }
 }
