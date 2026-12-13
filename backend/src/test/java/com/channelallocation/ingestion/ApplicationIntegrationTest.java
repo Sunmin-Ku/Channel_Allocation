@@ -35,6 +35,7 @@ class ApplicationIntegrationTest {
         for (var region : portfolio.baseline().regions()) {
             var contributions = portfolio.products().stream().flatMap(p -> p.regions().stream())
                     .filter(r -> r.dc().equals(region.dc())).toList();
+            assertThat(contributions.stream().mapToLong(PlanningService.RegionalExposure::eolProducts).sum()).isEqualTo(region.eolProducts());
             assertThat(contributions.stream().mapToLong(PlanningService.RegionalExposure::shortUnits).sum()).isEqualTo(region.shortUnits());
             assertThat(contributions.stream().map(PlanningService.RegionalExposure::overflowCost)
                     .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add)).isEqualByComparingTo(region.overflowCost());
@@ -44,6 +45,16 @@ class ApplicationIntegrationTest {
             var rows = planning.detail(product.sku().id()).balances().stream().filter(r -> r.dc().equals(region.dc())).toList();
             assertThat(rows.stream().mapToLong(r -> r.shortUnits()).sum()).isEqualTo(region.shortUnits());
             assertThat(rows.stream().map(r -> r.costs().overflow()).reduce(java.math.BigDecimal.ZERO,java.math.BigDecimal::add)).isEqualByComparingTo(region.overflowCost());
+        }
+    }
+    @Test void endOfLifeCountsRequireOpeningStockInTheRegion() {
+        for (var product : planning.portfolio().products()) {
+            var detail = planning.detail(product.sku().id());
+            for (var region : product.regions()) {
+                var first = detail.balances().stream().filter(r -> r.dc().equals(region.dc()))
+                        .min(java.util.Comparator.comparingInt(r -> r.week())).orElseThrow();
+                assertThat(region.eolProducts()).isEqualTo(product.sku().lifecycle().equals("EOL") && first.opening() > 0 ? 1L : 0L);
+            }
         }
     }
     @Test void staleSnapshotAndInvalidActionsAreSafeClientErrors() throws Exception {

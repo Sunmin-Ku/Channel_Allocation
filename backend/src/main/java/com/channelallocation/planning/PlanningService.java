@@ -54,7 +54,7 @@ public class PlanningService {
                          List<HistorySummary> historySummary,List<Map<String,String>> promotions,List<Rate> routes) {}
     public record Comparison(String snapshotId,String engineVersion,long draftVersion,String ruleStatus,Summary baseline,
                              Summary planned,BigDecimal netSavings,List<Balance> balances,List<String> warnings,List<CarrierPolicy.Check> carrierChecks) {}
-    public record RegionalExposure(String dc, long shortUnits, BigDecimal overflowCost) {}
+    public record RegionalExposure(String dc, long shortUnits, BigDecimal overflowCost, long eolProducts) {}
 
     public Summary summary(Result result) {
         var regions = regionalExposure(result.balances());
@@ -71,7 +71,11 @@ public class PlanningService {
             long shortUnits = rows.stream().mapToLong(Balance::shortUnits).sum();
             BigDecimal overflowCost = rows.stream().map(row -> row.costs().overflow())
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
-            return new RegionalExposure(entry.getKey(), shortUnits, overflowCost);
+            int firstWeek = rows.stream().mapToInt(Balance::week).min().orElse(34);
+            long eolProducts = rows.stream().filter(r -> r.week() == firstWeek && r.opening() > 0
+                    && data.snapshot().skus().get(r.sku()).lifecycle().equals("EOL"))
+                    .map(Balance::sku).distinct().count();
+            return new RegionalExposure(entry.getKey(), shortUnits, overflowCost, eolProducts);
         }).toList();
 
     }
