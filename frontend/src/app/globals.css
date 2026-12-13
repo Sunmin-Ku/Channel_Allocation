@@ -95,3 +95,57 @@ input, select { font-weight: 400; }
 .add-to-draft:active:not(:disabled) { background: #cddfd4; }
 
 .backend-version { display: block; color: var(--muted); font: 12px/1.4 ui-monospace, monospace; }
+
+/* Task-first planner: selection and adjustments, inventory, then results. */
+main { max-width: 1600px; }
+.workflow-steps { display: flex; flex-wrap: wrap; gap: 12px 32px; list-style: none; padding: 0; margin: 0 0 24px; color: var(--muted); }
+.workflow-steps li[aria-current="step"] { color: var(--primary); font-weight: 600; }
+.planning-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; margin-bottom: 24px; }
+.planning-grid .portfolio { margin-bottom: 0; }
+.planning-grid .product-table { max-height: 280px; }
+.planning-grid .draft-panel form { grid-template-columns: 1fr; }
+.planning-grid .draft-panel form .form-pair { grid-column: auto; }
+.current-inventory { margin-bottom: 32px; min-width: 0; }
+.proposed-title { margin: 24px 20px 0; font-size: 14px; }
+.clear-changes { margin: 4px 20px 8px; color: var(--negative); }
+#results { scroll-margin-top: 24px; }
+#results > .section-heading { padding-left: 0; }
+.planning-notice { margin-bottom: 24px; padding: 12px 16px; background: var(--warning-bg); color: var(--warning-ink); font-size: 13px; }
+.waterfall { min-width: 920px; }
+@media (max-width: 1000px) { .planning-grid { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .workflow-steps { font-size: 12px; gap: 8px 16px; } }
+
+@media (min-width: 1001px) {
+  .planning-grid { grid-template-areas: "products adjustments" "inventory adjustments"; grid-template-rows: auto 1fr; }
+  .planning-grid > .portfolio { grid-area: products; }
+  .planning-grid > .draft-panel { grid-area: adjustments; }
+  .planning-grid > .current-inventory { grid-area: inventory; margin-bottom: 0; min-width: 0; }
+}
+
+.regional-issues { margin-bottom: 24px; }
+.issue-link { color: var(--primary); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; min-height: 40px; padding: 8px 12px; }
+.issue-link[aria-pressed="true"] { background: var(--select); border-color: var(--primary); }
+.issue-context { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 20px 16px; padding: 12px; background: var(--select); font-size: 13px; }
+.filters label[hidden] { display: none; }
+#portfolio, #item { scroll-margin-top: 24px; }
+
+/* Connected progress indicator: each completed node colors its outgoing line. */
+.workflow-nav { margin-bottom: 24px; padding: 20px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 7px; }
+.workflow-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; padding: 0; }
+.workflow-steps li { position: relative; min-width: 0; }
+.workflow-steps li:not(:last-child)::after { content: ""; position: absolute; top: 16px; left: calc(50% + 18px); width: calc(100% - 36px); height: 2px; background: var(--border); }
+.workflow-steps li.step-complete::after { background: var(--primary); }
+.workflow-steps button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; min-height: 64px; padding: 0 4px; border: 0; background: transparent; border-radius: 4px; font-size: 13px; color: var(--muted); }
+.workflow-steps button:disabled { background: transparent; color: var(--muted); cursor: not-allowed; }
+.step-dot { display: grid; place-items: center; width: 32px; height: 32px; border: 2px solid var(--border); border-radius: 50%; background: var(--surface); font-size: 12px; font-weight: 600; }
+.step-complete .step-dot { background: var(--primary); border-color: var(--primary); color: white; }
+.workflow-steps button[aria-current="step"] { color: var(--primary); font-weight: 600; }
+.workflow-steps button[aria-current="step"] .step-dot { border-color: var(--primary); box-shadow: 0 0 0 4px var(--select); }
+.step-label { line-height: 1.3; text-align: center; }
+#regional-issues, #draft { scroll-margin-top: 24px; }
+#regional-issues:focus, #portfolio:focus, #draft:focus, #results:focus { outline: none; }
+@media(max-width:600px) {
+  .workflow-nav { padding: 16px 4px; }
+  .workflow-steps button { font-size: 12px; }
+  .step-label { max-width: 80px; }
+}

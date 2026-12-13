@@ -45,7 +45,7 @@ public class PlanningService {
     }
     public record Summary(Costs costs,BigDecimal totalCost,BigDecimal fillRate,long demandUnits,long fulfilledUnits,
                           int stockoutDcWeeks,int overflowDcWeeks,int terminalInTransitUnits,int deferredUnits,List<RegionalExposure> regions) {}
-    public record Product(Sku sku,BigDecimal totalCost,int shortUnits,int shortageWeeks,int overflowWeeks) {}
+    public record Product(Sku sku,BigDecimal totalCost,int shortUnits,int shortageWeeks,int overflowWeeks,List<RegionalExposure> regions) {}
     public record Portfolio(String snapshotId,String engineVersion,String backendVersion,String ruleStatus,Summary baseline,List<Product> products,
                             List<String> dcs,Map<String,Integer> sourceCounts,List<String> warnings) {}
     public record HistorySummary(String dc,int observations,int validSellOutWeeks,BigDecimal averageSellOut,
@@ -57,24 +57,29 @@ public class PlanningService {
     public record RegionalExposure(String dc, long shortUnits, BigDecimal overflowCost) {}
 
     public Summary summary(Result result) {
-        var byRegion = result.balances().stream().collect(
+        var regions = regionalExposure(result.balances());
+        return new Summary(result.costs(), result.totalCost(), result.fillRate(), result.demandUnits(),
+                result.fulfilledUnits(), result.stockoutDcWeeks(), result.overflowDcWeeks(),
+                result.terminalInTransitUnits(), result.deferredUnits(), regions);
+    }
+
+    private List<RegionalExposure> regionalExposure(List<Balance> balances) {
+        var byRegion = balances.stream().collect(
                 java.util.stream.Collectors.groupingBy(Balance::dc, TreeMap::new, java.util.stream.Collectors.toList()));
-        var regions = byRegion.entrySet().stream().map(entry -> {
+        return byRegion.entrySet().stream().map(entry -> {
             var rows = entry.getValue();
             long shortUnits = rows.stream().mapToLong(Balance::shortUnits).sum();
             BigDecimal overflowCost = rows.stream().map(row -> row.costs().overflow())
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
             return new RegionalExposure(entry.getKey(), shortUnits, overflowCost);
         }).toList();
-        return new Summary(result.costs(), result.totalCost(), result.fillRate(), result.demandUnits(),
-                result.fulfilledUnits(), result.stockoutDcWeeks(), result.overflowDcWeeks(),
-                result.terminalInTransitUnits(), result.deferredUnits(), regions);
+
     }
     public Portfolio portfolio(){
         var grouped=new HashMap<String,List<Balance>>();baseline.balances().forEach(b->grouped.computeIfAbsent(b.sku(),k->new ArrayList<>()).add(b));
         List<Product> products=data.snapshot().skus().values().stream().map(s->{var rows=grouped.get(s.id());
             return new Product(s,rows.stream().map(b->b.costs().total()).reduce(BigDecimal.ZERO,BigDecimal::add),rows.stream().mapToInt(Balance::shortUnits).sum(),
-                    (int)rows.stream().filter(b->b.shortUnits()>0).count(),(int)rows.stream().filter(b->b.overflowUnits().signum()>0).count());
+                    (int)rows.stream().filter(b->b.shortUnits()>0).count(),(int)rows.stream().filter(b->b.overflowUnits().signum()>0).count(),regionalExposure(rows));
         }).sorted(Comparator.comparing(Product::totalCost).reversed().thenComparing(p->p.sku().id())).toList();
         return new Portfolio(data.snapshot().id(),SimulationEngine.VERSION,backendVersion,"PENDING_EXTRACTION",summary(baseline),products,new TreeSet<>(data.snapshot().dcs().keySet()).stream().toList(),data.snapshot().counts(),warnings);
     }

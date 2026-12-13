@@ -30,6 +30,22 @@ class ApplicationIntegrationTest {
         mvc.perform(get("/api/portfolio")).andExpect(status().isOk()).andExpect(jsonPath("$.products.length()").value(120))
                 .andExpect(jsonPath("$.ruleStatus").value("PENDING_EXTRACTION")).andExpect(header().exists("X-Request-Id"));
     }
+    @Test void regionalProductBreakdownsReconcileToRegionalTotals() {
+        var portfolio = planning.portfolio();
+        for (var region : portfolio.baseline().regions()) {
+            var contributions = portfolio.products().stream().flatMap(p -> p.regions().stream())
+                    .filter(r -> r.dc().equals(region.dc())).toList();
+            assertThat(contributions.stream().mapToLong(PlanningService.RegionalExposure::shortUnits).sum()).isEqualTo(region.shortUnits());
+            assertThat(contributions.stream().map(PlanningService.RegionalExposure::overflowCost)
+                    .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add)).isEqualByComparingTo(region.overflowCost());
+        }
+        var product = portfolio.products().stream().filter(p -> p.sku().id().equals("AP-RF01")).findFirst().orElseThrow();
+        for (var region : product.regions()) {
+            var rows = planning.detail(product.sku().id()).balances().stream().filter(r -> r.dc().equals(region.dc())).toList();
+            assertThat(rows.stream().mapToLong(r -> r.shortUnits()).sum()).isEqualTo(region.shortUnits());
+            assertThat(rows.stream().map(r -> r.costs().overflow()).reduce(java.math.BigDecimal.ZERO,java.math.BigDecimal::add)).isEqualByComparingTo(region.overflowCost());
+        }
+    }
     @Test void staleSnapshotAndInvalidActionsAreSafeClientErrors() throws Exception {
         mvc.perform(post("/api/simulations").contentType(MediaType.APPLICATION_JSON).content("{\"snapshotId\":\"old\",\"draftVersion\":0,\"actions\":[]}"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STALE_SNAPSHOT"));

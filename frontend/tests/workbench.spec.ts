@@ -7,16 +7,19 @@ test("real data, valid simulation, stale draft, impossible action and restored l
   const portfolio = await (await page.request.get("/api/portfolio")).json();
   expect(portfolio.backendVersion).toMatch(/^\d+\.\d+\.\d+.* · [a-f0-9]{10}$/);
   await expect(page.getByText(`Backend ${portfolio.backendVersion}`, { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Simulate eight-week impact" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Add to draft" }).click();
-  await expect(page.getByRole("button", { name: "Approve plan · unavailable" })).toBeDisabled();
-  await page.getByRole("button", { name: "Simulate eight-week impact" }).click();
+  await expect(page.getByRole("button", { name: "Simulate changes" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Add adjustment" }).click();
+  await expect(page.getByRole("button", { name: /Approve plan/ })).toHaveCount(0);
+  await expect(page.locator("#results")).toHaveCount(0);
+  await page.getByRole("button", { name: "Simulate changes" }).click();
   await expect(page.getByText("Simulation current · operational validation pending")).toBeVisible();
-  await expect(page.getByText("Proposed balances")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "4. Review results" })).toBeVisible();
+  await expect(page.getByText("Without adjustments", { exact: true })).toBeVisible();
   await page.getByLabel("Quantity", { exact: true }).fill("999999");
-  await page.getByRole("button", { name: "Add to draft" }).click();
-  await expect(page.getByText("Draft changed. Recalculate before reviewing costs.")).toBeVisible();
-  await page.getByRole("button", { name: "Simulate eight-week impact" }).click();
+  await page.getByRole("button", { name: "Add adjustment" }).click();
+  await expect(page.getByText("Changes added. Simulate again to refresh results.")).toBeVisible();
+  await expect(page.locator("#results")).toHaveCount(0);
+  await page.getByRole("button", { name: "Simulate changes" }).click();
   await expect(page.locator(".error[role=alert]")).toContainText("available before same-week transfers");
   await page.reload();
   await expect(page.getByText("Draft restored from this device. Simulate to refresh its results.")).toBeVisible();
@@ -43,8 +46,8 @@ test("filters, history and mobile layout remain usable", async ({ page }) => {
 
 test("a saved server draft reopens in a fresh browser context", async ({ page, browser }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Add to draft" }).click();
-  await page.getByRole("button", { name: "Save draft" }).click();
+  await page.getByRole("button", { name: "Add adjustment" }).click();
+  await page.getByRole("button", { name: "Save plan" }).click();
   await expect(page).toHaveURL(/draft=[\w-]+/);
   const second = await browser.newContext();
   try {
@@ -52,9 +55,9 @@ test("a saved server draft reopens in a fresh browser context", async ({ page, b
     await reopened.goto(page.url());
     await expect(reopened.getByText("Opened server draft · version 1.")).toBeVisible();
     await expect(reopened.getByRole("button", { name: "Remove action 1" })).toBeVisible();
-    await page.getByRole("button", { name: "Save draft" }).click();
+    await page.getByRole("button", { name: "Save plan" }).click();
     await expect(page.getByText(/Saved version 2/)).toBeVisible();
-    await reopened.getByRole("button", { name: "Save draft" }).click();
+    await reopened.getByRole("button", { name: "Save plan" }).click();
     await expect(reopened.locator("#draft").getByRole("alert")).toContainText("A newer version is saved");
   } finally {
     await second.close();
@@ -63,9 +66,9 @@ test("a saved server draft reopens in a fresh browser context", async ({ page, b
 
 test("draft controls appear after adding and hide when emptied", async ({ page }) => {
   await page.goto("/");
-  const add = page.getByRole("button", { name: "Add to draft", exact: true });
-  const simulate = page.getByRole("button", { name: "Simulate eight-week impact" });
-  const save = page.getByRole("button", { name: "Save draft", exact: true });
+  const add = page.getByRole("button", { name: "Add adjustment", exact: true });
+  const simulate = page.getByRole("button", { name: "Simulate changes" });
+  const save = page.getByRole("button", { name: "Save plan", exact: true });
   await expect(add).toBeVisible();
   await add.hover();
   await expect(add).toHaveCSS("cursor", "pointer");
@@ -77,7 +80,49 @@ test("draft controls appear after adding and hide when emptied", async ({ page }
   await page.getByRole("button", { name: "Remove action 1" }).click();
   await expect(simulate).toHaveCount(0);
   await add.click();
-  await page.getByRole("button", { name: "Clear draft", exact: true }).click();
+  await page.getByRole("button", { name: "Clear all changes", exact: true }).click();
   await expect(save).toHaveCount(0);
   await expect(add).toBeVisible();
+});
+
+test("regional issues filter products and carry region into inventory and transfers", async ({ page }) => {
+  await page.goto("/");
+  const data = await (await page.request.get("/api/portfolio")).json();
+  for (const [region, kind] of [["Northeast", "shortage"], ["West", "overflow"]]) {
+    await page.getByRole("button", { name: new RegExp(`^${region} ${kind === "shortage" ? "demand shortfall" : "extra storage cost"}:`) }).click();
+    const affected = data.products.filter((p: { regions: { dc: string; shortUnits: number; overflowCost: number }[] }) => p.regions.some(r => r.dc === region && (kind === "shortage" ? r.shortUnits > 0 : r.overflowCost > 0)));
+    await expect(page.locator(".product-link")).toHaveCount(affected.length);
+    const product = page.locator(".product-link").first();
+    const sku = (await product.innerText()).split("\n")[0];
+    await product.click();
+    await expect(page.locator(".dc-tabs button[aria-pressed=true]")).toHaveText(region);
+    await expect(page.locator("#draft")).toContainText(sku);
+    await expect(page.getByLabel(kind === "shortage" ? "To" : "From", { exact: true })).toHaveValue(region);
+    await expect(page.getByLabel("From", { exact: true })).not.toHaveValue(await page.getByLabel("To", { exact: true }).inputValue());
+    await expect(page.locator("#results")).toHaveCount(0);
+  }
+  await page.getByRole("button", { name: "Show all products" }).click();
+  await expect(page.getByText("120 of 120 products")).toBeVisible();
+});
+
+test("connected steps advance, navigate back, and invalidate results after edits", async ({ page }) => {
+  await page.goto("/");
+  const progress = page.getByRole("navigation", { name: "Planning progress" });
+  await expect(progress.getByRole("button", { name: "4. Results" })).toBeDisabled();
+  await page.getByRole("button", { name: /^Northeast demand shortfall:/ }).click();
+  await expect(progress.getByRole("button", { name: "2. Choose product" })).toHaveAttribute("aria-current", "step");
+  await expect(page.locator("#portfolio")).toBeFocused();
+  await page.locator(".product-link").first().click();
+  await expect(page.locator("#draft")).toBeFocused();
+  await expect(progress.getByRole("button", { name: "3. Adjustments" })).toHaveAttribute("aria-current", "step");
+  await page.getByRole("button", { name: "Add adjustment", exact: true }).click();
+  await page.getByRole("button", { name: "Simulate changes", exact: true }).click();
+  await expect(progress.getByRole("button", { name: "4. Results" })).toHaveAttribute("aria-current", "step");
+  await expect(page.locator("#results")).toBeFocused();
+  await progress.getByRole("button", { name: "3. Adjustments, completed" }).click();
+  await expect(page.locator("#draft")).toBeFocused();
+  await page.getByRole("button", { name: "Add adjustment", exact: true }).click();
+  await expect(progress.getByRole("button", { name: "4. Results" })).toBeDisabled();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
