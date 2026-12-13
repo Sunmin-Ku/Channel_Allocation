@@ -4,7 +4,7 @@ The workbench helps a channel planner choose inventory transfers and factory PO 
 
 This file follows the brief's four topics. Full tables (weekly accounting steps, rule types, approval checks, AWS settings, backup) are in [design details](docs/DESIGN_DETAILS.md). Test evidence is in [verification](docs/VERIFICATION.md). Remaining work is in [the build plan](docs/BUILD_PLAN.md).
 
-**Status at submission.** The live reviewer site on CloudFront runs backend build `aa54599db9`, which includes the cost optimizer (verified on AWS: 38 transfers, 100% fulfillment, $6,457,117 eight-week cost). Three gaps are open and tracked in the build plan: a changed starter message file is not re-extracted (§3), zero-grace promotion shortages are not yet raised as alerts (§1, §2), and the daily snapshot policy and restore script are not built (§4).
+**Status at submission.** CloudFront and localhost run backend build `fc22c1a0ac` from release `ee448ee`. This release adds changed-file rule recovery and zero-grace promotion alerts (§1–3). The daily snapshot policy and tested restore remain open (§4).
 
 ## 1. First-screen hierarchy and portfolio ergonomics
 
@@ -14,7 +14,7 @@ This file follows the brief's four topics. Full tables (weekly accounting steps,
 
 **One draft across products.** The draft and the assistant stay open while the selection changes, so a planner can build one plan spanning several SKUs and weeks. Results show as calculating, current, stale or failed. An old result is never presented as current after the draft changes.
 
-**Planned: zero-grace alerts at the top.** Shortages during zero-grace promotions will be listed first with SKU, DC, week and shortage, linking to the waterfall. Example: AP-RF01 in Northeast is 180 units short in W35 during a Front-Page Hero promotion. Today the regional table shows the shortage but not that it falls in a zero-grace promotion.
+**Zero-grace promotions.** A regional fill rate can hide a missed retailer placement. Below the portfolio metrics, Java flags each calendar placement with zero grace and a positive shortage for its SKU, warehouse and week. Selecting it opens that inventory row. Simulating the draft updates the alert and fulfilling the demand clears it. The flag signals urgency. The regional SLA determines the fee.
 
 ## 2. Data and domain edge cases found
 
@@ -28,13 +28,13 @@ Java imports all 76,267 source rows: 120 SKUs, 5 DCs, 4,800 weekly balances, 7,7
 | **Cascading risk from early transfers.** West starts at 23,650 of 24,000 pallets; later promotion waves can expose shortages that early transfers created | Pallet headroom (West: 350) and the eight-week horizon are checked together, so a transfer that helps W34 but hurts W36 shows up in the total |
 | **Dock outbound capacity.** Retail demand alone exceeds it at 4 of 5 DCs (Northeast peak 10,680 vs 9,500) | Interpreted as a limit on inter-DC transfer units only; documented in the UI help |
 | **Pallet capacity.** Modeled SKUs use about 10,800 of West's 23,650 occupied pallets | Stock outside the model is treated as fixed. A plan is rejected only where it exceeds headroom by more than the do-nothing baseline does |
-| **Zero-grace promotions.** 24 Front-Page Hero rows; not part of the brief's fee formula | Loaded, fee math unchanged. Alerts are planned (§1) |
+| **Zero-grace promotions.** 24 Front-Page Hero rows; not part of the brief's fee formula | Match calendar placements against simulated shortages and show the affected inventory rows (§1) |
 | **PO twins.** 931 pairs of PO lines are identical except `po_id` | Both lines are real supply: weekly inbound equals the sum including both. PO lines are never deduplicated |
 | **Repeated messages.** 240 messages contain only 44 distinct texts; up to 18 copies of routine chatter | Each binding message (about 14) is unique. Each distinct text is extracted once (§3) |
 | **Shared timestamps.** Six timestamps are shared | Each pair is one rule and one chatter message, so no two rules tie on time |
 | **Port and vessel locks.** On Water and Port Dwell POs are immutable; EOL SKUs cannot be pulled forward | Enforced as hard constraints. A later lock message that names the one it replaces swaps the lock set for the overlapping weeks only |
 
-**Assumption: the SLA is measured per DC and week.** The brief's regional weekly SLA is read as aggregate fulfilled ÷ demand across SKUs. If that rate is below the DC's threshold, every short unit in that DC-week is fined, with the 1.5× promotion multiplier in W35, W36, W39 and W40. The UI help states this; no second per-SKU threshold is applied. Those weeks are currently fixed in code; they match the promo calendar, and reading them from it is planned.
+**Assumption: the SLA is measured per DC and week.** The brief's regional weekly SLA is read as aggregate fulfilled ÷ demand across SKUs. If that rate is below the DC's threshold, every short unit in that DC-week is fined, with the 1.5× promotion multiplier in W35, W36, W39 and W40. The UI help states this; no second per-SKU threshold is applied. Java reads the distinct promotion weeks from the imported calendar. The portfolio and inventory tables use the same weeks.
 
 ## 3. Deterministic guardrails vs. AI extraction and reasoning
 
@@ -49,7 +49,7 @@ Java imports all 76,267 source rows: 120 SKUs, 5 DCs, 4,800 weekly balances, 7,7
 **Extraction: batching, not query time.** Rules are extracted ahead of use, not during chat. Running it at query time would make answers slow and inconsistent and would let a provider outage change what is allowed. Running it on every startup would make restarts slow, stop the app from starting when the provider is down, cost money on every restart, and change the rule version whenever the model words a rule differently.
 - Each distinct message text is extracted once with schema-enforced structured output, keyed by text hash, model and prompt version (44 calls for the starter feed). This is a content hash, not a noise filter: every distinct text goes to the model, and nothing is skipped by subject, sender or ID.
 - Starter results ship in the release bundle, keyed by the message file's hash, so startup never calls the provider.
-- **Known gap:** if the starter message file changes, the hash no longer matches and rules stay pending, which also blocks the "Add ops message" panel. The fix in progress is to extract only new or changed texts in the background after startup. Until then, regenerating means running the exporter and repackaging.
+- A changed file starts a new snapshot. A background job reuses cited extractions for matching text, model and prompt version and sends unseen text to Sonnet. Successful extractions survive a failed attempt. Java retries every five minutes and publishes the complete source list in one transaction, so a reviewer cannot approve a plan against a partially processed carrier or finance policy. IDs and timestamps come from the new file, including duplicate texts.
 
 **Noise filtering.** Routine chatter yields no rule because the model finds no binding constraint in it, not because of any subject-prefix list, `msg_id` table or canned summary.
 

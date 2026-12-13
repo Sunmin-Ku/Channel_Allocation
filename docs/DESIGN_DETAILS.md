@@ -36,7 +36,7 @@ The full rules behind [DECISIONS.md](../DECISIONS.md). That file explains why; t
 |---|---|
 | Dock outbound capacity | Hard limit on inter-DC transfer units shipped per DC and week (retail demand alone exceeds it at 4 of 5 DCs) |
 | Pallet capacity | Headroom = `max_pallet_capacity − current_utilized_pallets` (West: 350), units converted with `pallet_qty`. Warn above headroom; reject only where a plan exceeds headroom by more than the baseline does |
-| Zero-grace promotions | 24 rows. Alerts planned; fee math unchanged |
+| Zero-grace promotions | 24 flagged placements in the starter calendar. Positive SKU/DC/week shortages link to their baseline or simulated inventory row |
 
 ## Rule types
 
@@ -65,7 +65,7 @@ A message that would contradict layer 1, or change a snapshot field outside its 
 |---|---|
 | Unit of work | One distinct normalized text, keyed by text hash, model and prompt version. Results attach to every `msg_id` and timestamp sharing the text |
 | Starter feed | Results ship in `backend/src/main/resources/rules/operations.json`, keyed by the message file's hash, model and prompt version. Startup never calls the provider |
-| Changed starter file | **Gap:** the hash mismatch leaves rules pending (version 0) and blocks reviewer messages. Planned fix: background extraction of only new or changed texts. Current workaround: run `ExportOperationalRulesTest` with `OPS_EXPORT_DIR`, review, repackage |
+| Changed starter file | A changed import starts at revision 0. The background worker validates matching SQL or bundled extractions and extracts unseen texts. It checkpoints completed bodies, retries after five minutes and activates the complete set of current message IDs and timestamps in a single transaction |
 | Reviewer message | Extracted on submission through the same schema (two concurrent calls at most), then published as a new rule version |
 | Versioning | Every simulation and approval records the rule version |
 | Failures | A provider failure returns a safe error; the previous rule version stays active |

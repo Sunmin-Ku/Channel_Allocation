@@ -2,18 +2,18 @@
 
 This is the single plan for the remaining work; the open items are in the table below. **Why** each choice was made lives in [DECISIONS.md](../DECISIONS.md); **what has been proven** lives in [VERIFICATION.md](VERIFICATION.md). When the three disagree, update the other two to match this file and DECISIONS.md.
 
-**Current state (December 13).** The live reviewer site runs backend build `aa54599db9`, which includes the OR-Tools cost optimizer: on AWS the assistant returned 38 transfers, 100% fulfillment and $6,457,117. The earlier walkthrough release `1069b7b` is recorded in [the release record](VERIFICATION.md#executive-walkthrough-release--december-13). The Git commit behind `aa54599db9` still needs to be recorded (item D).
+**Current reviewer release (December 13).** Commit `ee448ee` is live on CloudFront. Its backend build `fc22c1a0ac` matches localhost. The [verification record](VERIFICATION.md#changed-starter-messages-and-zero-grace-promotion-alerts--december-13) covers automatic changed-file extraction and the W35 promotion walkthrough.
 
 | Done and verified | Open before submission |
 |---|---|
-| Portfolio, eight-week simulation, capacity checks | **A.** Re-extract a changed starter message file: background extraction of only new or changed texts, so rules activate without repackaging; test with one reworded message |
-| Typed rules with citations, supersession and conflicts | **B.** Zero-grace promotion alerts on the first screen (SKU, DC, week, shortage, link to waterfall), and promotion weeks read from the promo calendar instead of fixed in code |
+| Portfolio, eight-week simulation, capacity checks and zero-grace alerts that open the affected inventory week | |
+| Typed rules, background recovery of changed starter files, cited revisions and conflicts | |
 | Reviewer "Add ops message" panel with live extraction | **C.** Daily EBS snapshot policy, restore script through SSM, one tested restore |
-| Versioned server drafts, approval ledger, expedited sign-off | **D.** Redeploy after A and B; tag the release and record its commit and backend build here and in VERIFICATION.md |
+| Versioned server drafts, approval ledger, expedited sign-off | Tag the verified release commit |
 | Assistant on Sonnet 5.5 calling Java tools | |
 | CI (Java, PostgreSQL, Playwright, ECR via OIDC), EC2, CloudFront login, origin lock | |
 
-Order: A first (reviewers may test reworded messages), then B, then D. C can run in parallel. The steps, discrepancy register and diagrams below are the original build direction from December 12, kept as history.
+A and B passed the changed-file and browser checks. The steps, discrepancy register and diagrams below are the original build direction from December 12, kept as history.
 
 ## Original build order (history)
 

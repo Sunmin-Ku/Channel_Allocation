@@ -12,6 +12,8 @@ An internal planning workbench for a US appliance manufacturer: inspect regional
 
 ## Reviewer walkthrough
 
+**Try a zero-grace promotion.** In the portfolio overview, expand the affected promotions and select **AP-RF01 · Northeast · W35**. The inventory row shows 180 units short. With an empty draft, simulate 150 units from West to Northeast by standard freight in W34. The W35 alert falls to 30. Add another 30 units on that shipment and simulate again to clear the W35 alert.
+
 **Executive walkthrough.** Open the planner and read the baseline financial overview. Choose **Compare Coastal’s W31 sales**. Java compares the same 80 reporting products across both weeks and explains the missing coverage. Then choose AP-RF01, add 450 units from West to Northeast via expedited freight in W34, and simulate. Compare the planned and baseline figures and expand **Planned weekly costs** for the selected warehouse. Choose **Draft approval note** in chat to see simulated lost margin, OTIF penalties, freight, savings and the applicable carrier and finance citations. The planner can copy and edit the note in **Record approval** after saving the reviewed draft.
 
 **Test an unseen message.** Start with an empty draft. The review environment shares one rule set. Use a local instance for experiments you want to keep private.
@@ -21,6 +23,8 @@ An internal planning workbench for a US appliance manufacturer: inspect regional
 3. Close the panel and select **Simulate changes** again. Java flags 651 against the new 600-unit limit and cites the new source. W34 still uses MSG-168.
 4. Publish a second message naming the first source ID, for example “Replacing [source ID], West to Northeast standard LTL has no unit cap in W35. Other weeks stay as scheduled.” Simulate the W35 plan again. The extracted revision restores uncapped service. Open `/api/ops-messages/rules` on the same site to inspect the current rule version, source IDs and quoted evidence.
 5. To exercise finance sign-off separately, start a fresh draft for 450 units of AP-RF01, West to Northeast, expedited in W34. Simulate and select **Save reviewed version**. The $36,900 weekly freight exceeds MSG-182’s $18,000 threshold. Enter the reviewer name and executive justification, then **Approve plan**. Refresh and expand the entry in **Allocation ledger**. Drafts and approvals are separate records.
+
+**Changed starter messages.** For a local import, point `STARTER_DATA_DIR` at a copy of the full starter directory and restart the backend after editing `ops_comms_240.jsonl`. A changed file gets its own snapshot. Configure the Anthropic provider to extract unseen text. Known text reuses cited results. While the file is pending, previews are provisional and approval is blocked. The backend retries every five minutes. Refresh the planner or inspect `GET /api/ops-messages/rules` for the active revision and sources.
 
 **Rule inputs and costs.** The release contains schema-validated Sonnet output for the 44 distinct starter bodies. Java links these back to all 240 timestamps and message IDs in SQL. Reviewer updates use the same extractor. Simulations retrieve the current version, apply lane and PO restrictions, price overflow by region and effective week, and calculate weekly expedited spend. The starter West bulletin confirms the existing $6 overflow rate, so the initial baseline stays at $7,608,017. A changed billing rate reprices both the baseline and the draft. Each approval preserves the comparison that the reviewer signed.
 

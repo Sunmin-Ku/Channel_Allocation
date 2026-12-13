@@ -1,5 +1,13 @@
 # Verification record
 
+## Changed starter messages and zero-grace promotion alerts · December 13
+
+Release [`ee448ee`](https://github.com/Sunmin-Ku/Channel_Allocation/commit/ee448eef68eb27f64a09b8a30b4aec2b767dd5d8) passed the Java, frontend, PostgreSQL browser and ECR jobs in [GitHub Actions](https://github.com/Sunmin-Ku/Channel_Allocation/actions/runs/49181466007). SSM reported a successful rollout. Localhost and authenticated CloudFront both returned backend `fc22c1a0ac`, 24 baseline promotion shortfalls and a baseline cost of $7,608,017. The 180 → 30 → cleared browser walkthrough also passed through CloudFront using an unsaved draft.
+
+- An isolated copy of the starter file changed only the body of MSG-168. With Sonnet 5.5 at high effort and an empty test database, the running backend advanced from `PENDING_EXTRACTION` to `VERIFIED`. A simulated 621-unit W34 standard shipment was rejected with the new 620-unit cap and MSG-168 citation.
+- The regression test interrupts the provider, checks that zero source rows become active and then retries. Previously completed text is reused, two identical new notices share one extraction, and all 240 source IDs are linked at revision 1.
+- The browser test opens AP-RF01 in Northeast W35 from the alert, simulates 150 standard units arriving in W35 and follows the revised alert to the planned row. A further 30 units clears the alert. No approval is involved.
+
 ## Executive walkthrough release · December 13
 
 Release `1069b7b` passed the Java, production frontend, PostgreSQL browser and ECR publish jobs in [GitHub Actions](https://github.com/Sunmin-Ku/Channel_Allocation/actions/runs/49158340471). SSM reported a successful rollout on the reviewer EC2 instance. The local and authenticated CloudFront portfolio endpoints both reported backend `0.1.0-SNAPSHOT · 4a7f2ab409`.
@@ -39,7 +47,7 @@ LIVE_OPS_UPDATE=true mvn -f backend/pom.xml -Dtest=LiveOperationalUpdateTest tes
 | Reviewer workflow | All 14 Playwright tests passed locally. The ledger test required sign-off for $36,900 expedited freight, approved one saved version, and reopened its record and fee in a fresh session. |
 | EC2 configuration | SSM reported the running backend provider as `anthropic`, key present, `curl` present and starter data present. No credential values were collected. |
 
-To regenerate extraction for a changed starter feed, configure the server-side Anthropic key, set `OPS_EXPORT_DIR` to a new absolute output directory and run `mvn -f backend/pom.xml -Dtest=ExportOperationalRulesTest test`. The exporter reuses completed body files if interrupted. Review the resulting `operations.json` before packaging it in `backend/src/main/resources/rules/`.
+To export a new packaged bundle optionally, configure the server-side Anthropic key, set `OPS_EXPORT_DIR` to a new absolute output directory and run `mvn -f backend/pom.xml -Dtest=ExportOperationalRulesTest test`. The exporter reuses completed body files if interrupted. Review the resulting `operations.json` before packaging it in `backend/src/main/resources/rules/`.
 
 ## Transfer conversation on localhost
 
