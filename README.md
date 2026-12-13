@@ -124,7 +124,7 @@ Java owns all inventory and financial results. The assistant proposes transfers 
 
 ## Review and limitations
 
-[DECISIONS.md](DECISIONS.md) documents event ordering, financial accounting, missing-feed handling, immutable snapshots, AI boundaries, approval integrity and deployment trade-offs. [BUILD_PLAN.md](docs/BUILD_PLAN.md) distinguishes completed checkpoints from outstanding work.
+[DECISIONS.md](DECISIONS.md) covers the brief's four topics: first-screen hierarchy, data edge cases, deterministic guardrails versus AI extraction, and trade-offs with the AWS architecture. [DESIGN_DETAILS.md](docs/DESIGN_DETAILS.md) lists the exact accounting, rule, approval and AWS settings. [BUILD_PLAN.md](docs/BUILD_PLAN.md) distinguishes completed checkpoints from outstanding work.
 
 CloudFront authenticates reviewers. Recording approval rechecks the saved draft and active rule version in a database transaction. The ledger records internal planning instructions. Warehouse dispatch and supplier execution are outside the workbench.
 

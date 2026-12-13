@@ -1,23 +1,21 @@
 # Channel Allocation · build direction
 
-This is the single plan for the remaining work. **Why** each choice was made lives in [DECISIONS.md](../DECISIONS.md); **what has been proven** lives in [VERIFICATION.md](VERIFICATION.md). When the three disagree, update the other two to match this file and DECISIONS.md.
+This is the single plan for the remaining work; the open items are in the table below. **Why** each choice was made lives in [DECISIONS.md](../DECISIONS.md); **what has been proven** lives in [VERIFICATION.md](VERIFICATION.md). When the three disagree, update the other two to match this file and DECISIONS.md.
 
-**Current reviewer release.** The executive walkthrough is live on CloudFront at `1069b7b`. Local and hosted verification results are in [the release record](VERIFICATION.md#executive-walkthrough-release--december-13). The milestones below preserve the original build sequence.
+**Current state (December 13).** The live reviewer site runs backend build `aa54599db9`, which includes the OR-Tools cost optimizer: on AWS the assistant returned 38 transfers, 100% fulfillment and $6,457,117. The earlier walkthrough release `1069b7b` is recorded in [the release record](VERIFICATION.md#executive-walkthrough-release--december-13). The Git commit behind `aa54599db9` still needs to be recorded (item D).
 
-**Saturday, Dec 12** — build and release　|　**Sunday, Dec 13** — independent review
+| Done and verified | Open before submission |
+|---|---|
+| Portfolio, eight-week simulation, capacity checks | **A.** Re-extract a changed starter message file: background extraction of only new or changed texts, so rules activate without repackaging; test with one reworded message |
+| Typed rules with citations, supersession and conflicts | **B.** Zero-grace promotion alerts on the first screen (SKU, DC, week, shortage, link to waterfall), and promotion weeks read from the promo calendar instead of fixed in code |
+| Reviewer "Add ops message" panel with live extraction | **C.** Daily EBS snapshot policy, restore script through SSM, one tested restore |
+| Versioned server drafts, approval ledger, expedited sign-off | **D.** Redeploy after A and B; tag the release and record its commit and backend build here and in VERIFICATION.md |
+| Assistant on Sonnet 5.5 calling Java tools | |
+| CI (Java, PostgreSQL, Playwright, ECR via OIDC), EC2, CloudFront login, origin lock | |
 
-| Verified through CloudFront | Next | Remaining |
-|---|---|---|
-| Portfolio and eight-week simulation | Extract and validate operational rules | Apply carrier and billing rules |
-| Versioned server drafts and restart persistence | Revalidate against a complete rule set | Approval ledger and sign-off |
-| Cited Sonnet 5.5 message review at high effort | Connect simulation and rule tools to chat | Stream recommendations |
-| CI, ECR, EC2, encrypted EBS, reviewer authentication | Exercise backup recovery | Independent reviewer walkthrough |
+Order: A first (reviewers may test reworded messages), then B, then D. C can run in parallel. The steps, discrepancy register and diagrams below are the original build direction from December 12, kept as history.
 
-**December 13 submission checkpoint.** The expanded extraction, versioned rules, sign-off ledger and reviewer message panel passed local verification. Current evidence is in [VERIFICATION.md](VERIFICATION.md). The table above records the first release.
-
-**First release** — First end-to-end release `b43afa2` is live. GitHub Actions passed the Java, frontend, three PostgreSQL-backed browser scenarios and image-publishing gates. Live smoke tests and outstanding checks are in [VERIFICATION.md](VERIFICATION.md).
-
-## Build order
+## Original build order (history)
 
 ```mermaid
 flowchart LR

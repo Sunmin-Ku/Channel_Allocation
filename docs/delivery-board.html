@@ -5,7 +5,7 @@
 @media(max-width:740px){.map{grid-template-columns:1fr;gap:6px}.wire{display:none}.choices{grid-template-columns:1fr 1fr;grid-template-rows:auto;gap:8px}.choices::before,.result-box::before{content:none}.input-box::after,.choices::after{content:'↓';display:block;text-align:center;color:#55736b}.input-box::after{margin-bottom:-30px}.choices{margin-top:20px}.choices::after{grid-column:1/-1}.context b{font-size:0}.context b::after{content:'↓';font-size:15px}}
 </style><main><header>
 <small>CHANNEL ALLOCATION　 /　 DECEMBER 12, 2026</small><h1>Delivery board</h1>
-<div class="stamp"><strong>Reviewer demo live</strong><code>a1e6321</code><small>Backend 0.1.0-SNAPSHOT · 3d51064eb9</small><a href="https://d2hw8ks5ny3das.cloudfront.net/">Open planner ↗</a></div></header>
+<div class="stamp"><strong>Reviewer demo live</strong><code>aa54599db9</code><small>Backend build · December 13</small><a href="https://d2hw8ks5ny3das.cloudfront.net/">Open planner ↗</a></div></header>
 
 <section class="overview" aria-labelledby="overview-title"><h2 id="overview-title">Planner overview</h2>
 <p>Would moving stock or changing a factory delivery reduce shortages and cost?</p>
@@ -21,16 +21,16 @@
 <h2>Milestones</h2><div class="board">
 <section class="column" style="--accent:#216549"><h3>✓ Live</h3>
 <details><summary>Planner and saved drafts</summary><p>Simulate transfers or PO changes. Save a versioned draft and reopen it after restart.</p></details>
-<details><summary>Carrier checks and AI review</summary><p>651 standard units from West to Northeast exceed W34’s cap by one (MSG-168) and pass in W35 (MSG-231). The message reader explains a notice and quotes its source.</p></details></section>
+<details><summary>Rules, checks and reviewer messages</summary><p>Carrier caps, PO locks, expedited sign-off threshold, overflow rate, dock and pallet limits. 651 standard units West to Northeast exceed W34’s cap by one (MSG-168). Reviewer-added messages are extracted live and can revise a rule.</p></details>
+<details><summary>Approval ledger and assistant</summary><p>Approval re-simulates the saved draft, requires sign-off above $18,000 of weekly expedited freight and preserves the approved figures and citations. The assistant calls Java tools and drafts the approval note.</p></details></section>
 <section class="column" style="--accent:#825513"><h3>→ Next</h3>
-<details><summary>Finance and capacity checks</summary><p>Apply billing revisions, expedited spend thresholds, dock and pallet constraints, and zero-grace promotion alerts.</p></details>
-<details><summary>New operations messages</summary><p>Accept reviewer-added messages, resolve revisions and surface conflicting rules.</p></details></section>
-<section class="column" style="--accent:#345e97"><h3>○ Planned</h3>
-<details><summary>Final approval ledger</summary><p>Revalidate the saved draft, capture sign-off and preserve the approved costs and citations.</p></details>
-<details><summary>Planning copilot</summary><p>Simulate a recommendation, apply it to a draft and explain the trade-off.</p></details></section>
-<section class="column" style="--accent:#596561"><h3>◇ To verify</h3>
-<details><summary>Backup recovery</summary><p>Restore an encrypted snapshot and reopen a saved plan.</p></details>
-<details><summary>Independent review · Sunday</summary><p>Follow a shortage through simulation, sign-off and reopening from the reviewer URL.</p></details></section></div>
+<details><summary>Re-extract a changed message file</summary><p>Extract only new or changed texts in the background so rules activate without repackaging.</p></details>
+<details><summary>Zero-grace promotion alerts</summary><p>List shortages during zero-grace promotions first, e.g. AP-RF01 Northeast, 180 short in W35.</p></details></section>
+<section class="column" style="--accent:#345e97"><h3>✓ Live since the last release</h3>
+<details><summary>Lowest-cost transfer optimizer</summary><p>OR-Tools finds the cheapest full-service plan, then the fewest transfer instructions at that cost. On AWS: 38 transfers, 100% fulfillment, $6,457,117 over eight weeks.</p></details></section>
+<section class="column" style="--accent:#596561"><h3>◇ To build and verify</h3>
+<details><summary>Backup recovery</summary><p>Add the daily snapshot policy and restore script, then restore once and reopen a saved plan.</p></details>
+<details><summary>Independent review</summary><p>Follow a shortage through simulation, sign-off and reopening from the reviewer URL.</p></details></section></div>
 
 <h2>Product build order</h2><div class="flow">
 <div class="node"><strong>✓ Simulate</strong><small>Eight-week baseline</small></div><div class="node"><strong>✓ Edit and save</strong><small>Versioned drafts</small></div><div class="node"><strong>◐ Apply rules</strong><small>Carrier limits live</small></div><div class="node pending"><strong>Approve</strong><small>Sign-off and ledger</small></div><div class="node pending"><strong>Extend copilot</strong><small>Suggest and test actions</small></div></div>
@@ -48,7 +48,7 @@
 <div style="overflow-x:auto" tabindex="0" aria-label="Horizontal AWS architecture diagram"><img src="aws-architecture.svg" width="1400" height="680" style="display:block;width:100%;min-width:960px;height:auto" alt="A planner connects over HTTPS to CloudFront, which checks reviewer credentials and forwards to port 80 on one EC2 instance that admits only CloudFront. Docker Compose runs Next.js, Spring Boot and PostgreSQL on EC2. PostgreSQL stores data on encrypted EBS. Java calls an external AI provider for message review."></div>
 <details><summary>Subnet and routing settings</summary><p>The VPC is the project’s network. The subnet is the part reserved for the server. Its route table sends VPC traffic (<code>10.20.0.0/16</code>) locally and other IPv4 traffic (<code>0.0.0.0/0</code>) to the internet gateway. CloudFront provides HTTPS on its default domain and uses the instance’s public DNS name as its origin over HTTP port 80. No custom domain or certificate is needed for v1.</p></details>
 <details><summary>Who can connect?</summary><p>Reviewers sign in at CloudFront with privately shared credentials. The EC2 security group allows inbound TCP 80 only from the CloudFront origin-facing managed prefix list, and port 22 stays closed. Only Next.js is published on the host. Java and PostgreSQL accept connections inside Docker. Administrators use AWS Systems Manager Session Manager with an instance role, SSM Agent and outbound HTTPS access.</p></details>
-<details><summary>Storage and recovery</summary><p>The single-server design keeps deployment small. If EC2 stops, the app goes offline. EC2 automatic recovery keeps the same disk after a hardware failure. The encrypted data volume survives instance termination. Saved drafts survived a container restart. The planned daily snapshot policy and restore walkthrough still need verification.</p></details>
+<details><summary>Storage and recovery</summary><p>The single-server design keeps deployment small. If EC2 stops, the app goes offline. EC2 automatic recovery keeps the same disk after a hardware failure. The encrypted data volume survives instance termination. Saved drafts survived a container restart. The daily snapshot policy and restore script are not built yet.</p></details>
 <details><summary>Where would private subnets go if we later adopt RDS?</summary><p>Reserve <code>10.20.11.0/24</code> in zone A and <code>10.20.12.0/24</code> in zone B as a future DB subnet group. Give both a local VPC route. Disable public access on RDS and allow TCP 5432 from the EC2 security group. The current Compose design keeps the database on EC2.</p></details>
 <small>Live checks passed for reviewer login, origin protection and draft persistence. <a href="https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Internet_Gateway.html">AWS gateway routing</a> · <a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_VPC.WorkingWithRDSInstanceinaVPC.html">RDS subnet groups</a></small></section>
 </section><footer><a href="BUILD_PLAN.md">Full build plan</a> · <a href="VERIFICATION.md">Verification evidence</a> · <a href="../DECISIONS.md">Design decisions</a></footer></main></html>

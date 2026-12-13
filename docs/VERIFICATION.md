@@ -56,9 +56,11 @@ The live provider test in `LiveMessageReviewTest` exercises the three questions 
 
 ## Local environment
 
-macOS ARM64; project-local Java 21.0.13.1, Maven 3.9.11, Node.js 22.24.0. Tool archives were downloaded from official sources and checksums verified. Spring Boot 3.5.16 / Spring AI 1.1.8, Next.js 16.5.1 / React 19.3.1. Exact frontend dependency versions are locked in package-lock.json.
+macOS ARM64; project-local Java 21.0.13.1, Maven 3.9.11, Node.js 22.24.0. Tool archives were downloaded from official sources and checksums verified. Spring Boot 4.0.10 / Spring AI 2.0.3 / OR-Tools 9.14, Next.js 16.5.1 / React 19.3.1. Exact frontend dependency versions are locked in package-lock.json.
 
-## Verified on 2026-12-12
+## Verified on 2026-12-12 (history)
+
+First runnable workbench, before the Spring Boot 4 upgrade, the rules, the ledger and the assistant. The current checks are in the December 13 sections above.
 
 - Java pure-engine tests: hand-calculated eight-week scenarios, standard arrival lag, same-week circular transfer rejection, aggregate outbound validation, terminal in-transit stock, zero-demand WOS, promo penalties, PO volume accounting and port-lock precedence.
 - Import test: 76,267 source records, complete 120 × 5 × 8 planning grid, all 7,702 PO lines reconciled, deterministic snapshot hash, row-by-row baseline inventory conservation.
