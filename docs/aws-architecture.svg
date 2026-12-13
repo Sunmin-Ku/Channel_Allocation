@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1400" height="680" viewBox="0 0 1400 680" role="img" aria-labelledby="title desc">
 <title id="title">Channel allocation · AWS deployment (v1)</title>
-<desc id="desc">A planner connects over HTTPS to CloudFront, which requires reviewer credentials and forwards to port 80 on one EC2 instance. The security group admits only CloudFront. Docker Compose runs Next.js, Spring Boot and PostgreSQL; only Next.js is published. PostgreSQL stores plans, the approval ledger and extracted rules on an encrypted EBS volume with daily snapshots. Java calls an external AI provider for rule extraction and the copilot; manual planning works if it is down. Images come from Amazon ECR, secrets from SSM Parameter Store, and administrators use SSM Session Manager with no SSH.</desc>
+<desc id="desc">A planner connects over HTTPS to CloudFront, which requires reviewer credentials and forwards to port 80 on one EC2 instance. The security group admits only CloudFront. Docker Compose runs Next.js, Spring Boot and PostgreSQL; only Next.js is published. PostgreSQL stores source records and drafts on encrypted EBS. Snapshot recovery remains to be verified. Java calls an external AI provider for message reviews; manual planning works if it is down. Images come from Amazon ECR, secrets from SSM Parameter Store, and administrators use SSM Session Manager with no SSH.</desc>
 <style>text{font-family:Arial,sans-serif;fill:#ecf3f7}.heading{font-size:25px;font-weight:700}.label{font-size:17px;font-weight:700}.note{font-size:14px;fill:#c5d1d9}.small{font-size:12.5px;fill:#c5d1d9}</style>
 <defs>
 <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path fill="#87c5ff" d="M0 0L10 5L0 10Z"/></marker>
@@ -15,7 +15,7 @@
 <!-- External AI provider -->
 <rect x="760" y="16" width="420" height="90" rx="9" fill="#2e2a20" stroke="#f0b86e" stroke-width="1.8"/>
 <text x="776" y="42" class="label">External AI provider</text>
-<text x="776" y="66" class="note">Required: rule extraction and copilot</text>
+<text x="776" y="66" class="note">Live: cited message reviews</text>
 <text x="776" y="88" class="note">If down: manual planning and simulation still work</text>
 
 <!-- AWS edge -->
@@ -53,7 +53,7 @@
 <text x="782" y="349" class="note">Simulation · rules · :8080</text>
 <rect x="1090" y="300" width="200" height="62" rx="9" fill="#203243" stroke="#85bded" stroke-width="1.8"/>
 <text x="1102" y="325" class="label">PostgreSQL 16</text>
-<text x="1102" y="349" class="note">Plans · ledger · rules</text>
+<text x="1102" y="349" class="note">Source data · saved drafts</text>
 
 <!-- Disk -->
 <rect x="1090" y="384" width="200" height="50" rx="9" fill="#203243" stroke="#85bded" stroke-width="1.8"/>
@@ -89,7 +89,7 @@
 <text x="926" y="541" class="note">Admin shell · no SSH</text>
 <rect x="1148" y="490" width="210" height="72" rx="9" fill="#1f2a33" stroke="#9fb3c2" stroke-width="1.6"/>
 <text x="1160" y="517" class="label">EBS snapshots</text>
-<text x="1160" y="541" class="note">Daily (DLM) · kept 7 days</text>
+<text x="1160" y="541" class="note">Planned · restore pending</text>
 
 <path d="M551 490V450" stroke="#9fb3c2" stroke-width="1.6" fill="none" marker-end="url(#arrow-svc)"/>
 <text x="558" y="482" class="small">pull images</text>
@@ -101,6 +101,6 @@
 <text x="1237" y="482" class="small">snapshot</text>
 
 <!-- Recovery note -->
-<text x="446" y="600" class="note">Host failure: EC2 automatic recovery keeps the same disk. Bad data: an operator picks a snapshot and runs the restore script through SSM.</text>
+<text x="446" y="600" class="note">Container restart: saved drafts verified. Snapshot restore: pending.</text>
 <text x="446" y="624" class="note">Single host, no high availability. CloudFront → EC2 is HTTP until a custom domain is added.</text>
 </svg>
