@@ -31,8 +31,8 @@ test("filters, history and mobile layout remain usable", async ({ page }) => {
   await expect(page.getByText("1 of 120 products")).toBeVisible();
   await page.getByText("104-week retailer history · Northeast", { exact: true }).click();
   await expect(page.getByRole("img", { name: /104-week sell-in/ })).toBeVisible();
-  await page.getByRole("button", { name: /Open assistant/ }).click();
-  await expect(page.getByText("Planning stays available.")).toBeVisible();
+  await page.getByRole("button", { name: "Review operations messages" }).click();
+  await expect(page.getByRole("heading", { name: "Operations message review" })).toBeVisible();
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

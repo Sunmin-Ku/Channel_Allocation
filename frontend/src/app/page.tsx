@@ -160,13 +160,13 @@ export default function Workbench() {
 
   return <div className="shell"><a className="skip-link" href="#main-content">Skip to workbench</a>
     <aside className="sidebar"><div className="wordmark">CA<span>CHANNEL ALLOCATION</span></div><div className="nav-label">Planning workspace</div><a className="nav-active" href="#portfolio">Portfolio & scenarios</a><a href="#item">Product detail</a><a href="#draft">Draft actions <span>{actions.length}</span></a><div className="sidebar-foot"><span className="cycle-dot"/> W34 planning snapshot<br/><small>8 weeks · 5 distribution centers</small><p>Inventory simulations<br/>Original source data</p></div></aside>
-    <div className="workspace"><header className="topbar"><div>Operations <span>/</span> Allocation workbench<small className="backend-version">Backend {portfolio?.backendVersion ?? (loading ? "loading…" : "version unavailable")}</small></div><button onClick={() => setAssistant(!assistant)} aria-expanded={assistant}>Open assistant</button></header>
+    <div className="workspace"><header className="topbar"><div>Operations <span>/</span> Allocation workbench<small className="backend-version">Backend {portfolio?.backendVersion ?? (loading ? "loading…" : "version unavailable")}</small></div><button onClick={() => setAssistant(!assistant)} aria-expanded={assistant}>Review operations messages</button></header>
     <main id="main-content">
       <div className="page-heading"><div><div className="eyebrow">Planning horizon · W34—W41</div><h1>Inventory, in the right place.</h1><p>Find regional exceptions. Compare a draft against doing nothing.</p></div><span className="status-pill">Development preview</span></div>
       {error && !portfolio && <div className="error" role="alert">{error} {!portfolio && <button onClick={load}>Retry connection</button>}</div>}
       {loading && !portfolio && <div className="empty" role="status">Loading inventory and baseline results…</div>}
       {portfolio && <>
-        <div className="guardrail"><strong>Approval is blocked</strong><span>Operational constraints have not been extracted and verified. This preview checks inventory, PO locks and base costs; carrier, finance and physical-capacity validation is still pending.</span></div>
+        <div className="guardrail"><strong>Final approval unavailable</strong><span>You can simulate a plan and save it as a draft. Final sign-off requires verified finance rules and warehouse capacity checks.</span></div>
         <section className="metrics" aria-label="Eight-week summary">
           <div><span>Baseline cost</span><strong>{money(portfolio.baseline.totalCost)}</strong><small>Eight-week cost + lost margin</small></div>
           <div><span>Planned cost</span><strong>{planned ? money(planned.totalCost) : "—"}</strong><small>{status === "stale" ? "Draft changed · simulate again" : status === "calculating" ? "Calculating…" : planned ? "Current simulated draft" : "Simulate a draft to compare"}</small></div>
@@ -192,7 +192,7 @@ export default function Workbench() {
         <footer><span>Snapshot <code>{portfolio.snapshotId.slice(0,12)}</code> · engine {portfolio.engineVersion}</span><details><summary>Source manifest</summary>{Object.entries(portfolio.sourceCounts).map(([file,n])=><div key={file}><code>{file}</code> — {count(n)} records</div>)}</details></footer>
       </>}
     </main></div>
-    {assistant && <aside className="assistant" aria-label="Operations message review"><div className="section-heading"><h2>Operations message review</h2><button onClick={()=>setAssistant(false)}>Close</button></div><MessageReview /><p>Planning stays available.</p><button onClick={()=>{setAssistant(false);document.getElementById("draft")?.scrollIntoView({behavior:"smooth"});}}>Continue with manual planning</button></aside>}
+    {assistant && <aside className="assistant" aria-label="Operations message review"><div className="section-heading"><h2>Operations message review</h2><button onClick={()=>setAssistant(false)}>Close</button></div><MessageReview /><button onClick={()=>{setAssistant(false);document.getElementById("draft")?.scrollIntoView({behavior:"smooth"});}}>Continue with manual planning</button></aside>}
   </div>;
 }
 function HistoryChart({ rows }: { rows: History[] }) {

@@ -27,7 +27,7 @@ export function MessageReview() {
   }
 
   return <section className="message-review">
-    <p className="review-intro">Choose a message to see a summary and source excerpt.</p>
+    <p className="review-intro">Read an AI summary and a quote from the original message. Try row 168 for the W34 carrier limit.</p>
     <form onSubmit={submit}>
       <label>Message row (1–240)<input required type="number" min="1" max="240" value={row}
         disabled={busy} onChange={e => { setRow(e.target.value); setReview(null); setError(""); }} /></label>
