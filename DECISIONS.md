@@ -166,9 +166,15 @@ A current complete validated rule set permits manual approval during a chat outa
 
 ## Drafts, approval and persistence
 
-Every result identifies source snapshot, rule-set version, draft version and engine version. The frontend discards out-of-order responses. Editing a draft or changing rules invalidates the displayed result. Approval revalidates the exact current version in a transaction and appends immutable action/financial audit records. An idempotency key makes repeated approval requests return the same result, with conflicting payload reuse rejected. A lost approval response requires status lookup, not an untracked second write.
+**Simulation answers “What would happen?” Approval records “Which instructions did the reviewer accept, and why?”** Planners need room to compare alternatives. They can simulate and save several versions before choosing one for the allocation ledger. Warehouse dispatch and supplier execution are separate business processes.
 
-Drafts are saved on the server and versioned; the server copy is the source of truth, so both the planner and the copilot edit the same draft and approval can revalidate the exact version. Browser storage may cache a draft but is never authoritative. Keep original data and drafts separate. Saving a plan must not modify the baseline snapshot. A database outage must not look like a successful save. Provide clear unsaved/saved status and an explicit recovery path.
+| Decision | Why it matters |
+|---|---|
+| Save the draft as a version on the server. Keep browser edits separate from the source snapshot, discard out-of-order simulation responses and show whether a save succeeded. | The planner can recover work after an interruption and compare every alternative against the same starting inventory. A failed save leaves the planner with local edits to recover. |
+| At approval, Java locks the saved draft and active rule version, checks both against the reviewed versions, and re-simulates the saved instructions in the same transaction. An empty draft, stale version, unverified rules or a binding constraint violation blocks approval. | A carrier can revise a lane cap while the planner is looking at a preview. A plan that looked feasible a minute ago may now require different instructions. The reviewer must see the revised impact before accepting it. |
+| Require a reviewer name. If total expedited freight in any week exceeds that week’s active threshold, also require a written executive sign-off note. The copilot may draft the explanation. The reviewer submits it. | Faster shipping can protect margin or avoid a retailer penalty while increasing cash spend. The note preserves the business reason for accepting that expense. With a shared reviewer login, the name and note are self-reported. |
+| Allow one ledger entry per saved draft version. Retrying the same request ID and details returns the original receipt. Reusing the ID with different details, or submitting a second approval for that version, raises a conflict. | A lost response or a double click should never count the same instructions or projected savings twice. |
+| Store the accepted quantities, routes or PO lines, action and arrival weeks, fees, baseline and planned costs, projected savings, reviewer and applicable rule evidence together. Retain the snapshot, draft, rule and engine versions. | A later rate change can alter a new simulation. The original ledger entry preserves the figures and assumptions the reviewer actually saw. |
 
 ## AWS, access and delivery trade-offs
 
