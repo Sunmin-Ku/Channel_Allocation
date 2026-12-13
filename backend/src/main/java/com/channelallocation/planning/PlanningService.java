@@ -127,6 +127,63 @@ public class PlanningService {
                 c.baseline.totalCost().subtract(planned.totalCost()),planned.balances(),warnings(policy),carrierChecks,
                 policy.version,policy.finance(data.snapshot(),actions));
     }
+    public String compareSellOut(String retailer, String targetWeek) {
+        var query = retailer.strip().toLowerCase(Locale.ROOT);
+        var accounts = data.snapshot().dcs().values().stream().map(Dc::retailer)
+                .filter(name -> !query.isEmpty() && name.toLowerCase(Locale.ROOT).contains(query)).distinct().toList();
+        if (accounts.size() != 1) return "Please name one retailer for the sell-out comparison.";
+        var weeks = new TreeMap<String, Map<String, Integer>>();
+        for (var row : data.snapshot().history()) {
+            if (!accounts.getFirst().equals(row.get("retailer"))) continue;
+            var week = weeks.computeIfAbsent(row.get("week"), k -> new HashMap<>());
+            if (!"MISSING_FEED".equals(row.get("edi_feed_status")))
+                week.put(row.get("sku"), Integer.parseInt(row.get("sell_out_units")));
+        }
+        String requested = targetWeek.strip().toUpperCase(Locale.ROOT);
+        var latest = weeks.descendingKeySet().stream().filter(w -> w.equals(requested) || w.endsWith("-" + requested)).findFirst();
+        if (latest.isEmpty() || weeks.lowerKey(latest.get()) == null) return "Choose a reported week with a preceding history week.";
+        var current = weeks.get(latest.get());
+        String previousWeek = weeks.lowerKey(latest.get());
+        var previous = weeks.get(previousWeek);
+        var matched = new HashSet<>(current.keySet());
+        matched.retainAll(previous.keySet());
+        if (matched.isEmpty()) return "No products reported sell-out in both weeks.";
+        long before = matched.stream().mapToLong(previous::get).sum();
+        long after = matched.stream().mapToLong(current::get).sum();
+        int missing = data.snapshot().skus().size() - current.size();
+        return "%s · retailer sell-out history. For the same %d products reporting in both weeks, sales went from %,d units in %s to %,d in %s (%+,d units). %d products had missing reports in %s.%s"
+                .formatted(accounts.getFirst(), matched.size(), before, previousWeek, after, latest.get(), after-before,
+                        missing, latest.get(), missing > 0 ? " The full retailer total for that week is unknown." : "");
+    }
+
+    public String approvalNote(String snapshotId, List<Action> actions) {
+        if (actions.isEmpty()) return "Add an adjustment to the draft before requesting its approval note.";
+        var c = context();
+        var result = simulate(snapshotId, 0, actions);
+        if (result.ruleVersion() != c.policy.version) return "The rules changed during review. Request a fresh approval note.";
+        if (!result.ruleStatus().equals("VERIFIED")) return "Resolve the outstanding rule checks before drafting the approval note.";
+        var base = result.baseline().costs();
+        var plan = result.planned().costs();
+        var lines = new LinkedHashSet<String>();
+        lines.add("Draft for leadership review · W34–W41 · rules v" + result.ruleVersion());
+        lines.add("With %d adjustments, projected net savings are $%,.2f. Lost margin changes from $%,.2f to $%,.2f, OTIF penalties from $%,.2f to $%,.2f, and freight from $%,.2f to $%,.2f."
+                .formatted(actions.size(), result.netSavings(), base.lostMargin(), plan.lostMargin(), base.compliance(),
+                        plan.compliance(), base.freight(), plan.freight()));
+        for (var transfer : actions) {
+            if (transfer.type() != ActionType.TRANSFER) continue;
+            var modes = new LinkedHashSet<>(List.of(transfer.mode(), "Standard_LTL"));
+            for (var mode : modes) {
+                var lane = new Lane(transfer.fromDc(), transfer.toDc(), mode);
+                c.policy.laneRule(lane, transfer.week()).ifPresent(e -> lines.add("W%d %s → %s %s: %s (%s)."
+                        .formatted(transfer.week(), lane.fromDc(), lane.toDc(), mode, e.rule().value() == null
+                                ? "uncapped" : "combined cap " + e.rule().value() + " units", e.source())));
+            }
+        }
+        for (var check : result.financeChecks()) lines.add("W%d expedited spend of $%,.2f exceeds the $%,.2f sign-off threshold (%s)."
+                .formatted(check.week(), check.spend(), check.threshold(), check.source()));
+        return String.join("\n", lines);
+    }
+
     private BigDecimal average(List<Map<String,String>> rows){if(rows.isEmpty())return null;return rows.stream().map(r->new BigDecimal(r.get("sell_out_units"))).reduce(BigDecimal.ZERO,BigDecimal::add).divide(BigDecimal.valueOf(rows.size()),2,RoundingMode.HALF_UP);}
     public static class StaleSnapshotException extends RuntimeException {}
 }

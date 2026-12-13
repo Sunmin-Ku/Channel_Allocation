@@ -16,7 +16,7 @@ public final class OperationalPolicy {
     private final Map<LaneWeek,Evidence> caps=new HashMap<>();
     private final Map<DcWeek,Evidence> billing=new HashMap<>();
     private final Map<Integer,Evidence> finance=new HashMap<>();
-    private final List<Evidence> locks=new ArrayList<>();
+    private final Map<Integer,List<Evidence>> locks=new HashMap<>();
     private final Set<String> conflicts=new LinkedHashSet<>();
     private final Map<String,String> ports=new HashMap<>();
     public final long version;
@@ -31,12 +31,22 @@ public final class OperationalPolicy {
             if (!validScope(snapshot,r) || r.kind()==CONFLICT) conflicts.add(e.source());
             else {
                 valid.add(e);
-                if (r.kind()==PO_LOCK) locks.add(e);
             }
         }
         for(int week=34;week<=41;week++) {
             final int w=week;
             var active=valid.stream().filter(e->e.rule().firstWeek()<=w && e.rule().lastWeek()>=w).toList();
+            var weeklyLocks = active.stream().filter(e -> e.rule().kind() == PO_LOCK).toList();
+            var superseded = new HashSet<String>();
+            for (var lock : weeklyLocks) {
+                String prior = lock.rule().supersedes();
+                if (prior == null) continue;
+                // Only an explicit replacement of an earlier message can retire its lock set.
+                if (weeklyLocks.stream().anyMatch(e -> e.source().equals(prior) && e.timestamp().isBefore(lock.timestamp())))
+                    superseded.add(prior);
+                else conflicts.add(lock.source());
+            }
+            locks.put(w, weeklyLocks.stream().filter(e -> !superseded.contains(e.source())).toList());
             resolve(active,r->r.kind()==EXPEDITE_THRESHOLD).ifPresent(e->finance.put(w,e));
             for(String dc:snapshot.dcs().keySet()) resolve(active,r->r.kind()==OVERFLOW_RATE && matches(r.dc(),dc))
                     .ifPresent(e->billing.put(new DcWeek(dc,w),e));
@@ -80,6 +90,9 @@ public final class OperationalPolicy {
         return Optional.of(winner);
     }
     private static BigDecimal normalize(BigDecimal n){return n==null?null:n.stripTrailingZeros();}
+    public Optional<Evidence> laneRule(Lane lane, int week) {
+        return Optional.ofNullable(caps.get(new LaneWeek(lane, week)));
+    }
     public Set<String> conflicts(){return Set.copyOf(conflicts);}
     public BigDecimal overflow(String dc,int week,BigDecimal base){
         var rate=billing.get(new DcWeek(dc,week));
@@ -95,7 +108,7 @@ public final class OperationalPolicy {
             else if(a.poId()!=null) {
                 var p=snapshot.pos().get(a.poId());
                 if(p==null || a.type()==null)continue;
-                for(var e:locks){
+                for(var e:locks.getOrDefault(p.week(),List.of())){
                     var r=e.rule();
                     if(p.week()>=r.firstWeek() && p.week()<=r.lastWeek() && scopeOfPo(r,p) && matches(r.operation(),a.type().name()))
                         errors.add(new Violation("PO_LOCKED","PO "+p.id()+" is locked by "+e.source()+".",null));

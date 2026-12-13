@@ -1,6 +1,10 @@
 package com.channelallocation.ingestion;
 
 import com.channelallocation.planning.PlanningService;
+import com.channelallocation.domain.Model.*;
+import com.channelallocation.rules.Directive;
+import com.channelallocation.simulation.*;
+import java.time.Instant;
 import com.channelallocation.ai.PlannerChatController;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.metadata.ChatGenerationMetadata;
@@ -109,6 +113,43 @@ class ApplicationIntegrationTest {
         assertThat(draft.answer()).contains("Current draft · All products", "%,d of %,d".formatted(planned.fulfilledUnits(), planned.demandUnits()));
         assertThat(draft.scenario()).isNull();
         assertThat(draft.canAdd()).isFalse();
+    }
+
+    @Test void namedLockReplacementNarrowsOnlyTheReplacedMessage() {
+        var snap = data.snapshot();
+        var old = new OperationalPolicy.Evidence("OLD", Instant.EPOCH, new Directive(Directive.Kind.PO_LOCK,
+                "*", "Northeast", "*", "AP-RF01", "*", "*", "*", "*", 34, 41, null, null, "freeze"));
+        var revised = new OperationalPolicy.Evidence("NEW", Instant.EPOCH.plusSeconds(1), new Directive(Directive.Kind.PO_LOCK,
+                "*", "Northeast", "*", "AP-RF01", "PO-2026-13093", "*", "*", "*", 37, 37, null, "OLD", "only this order"));
+        var original = new OperationalPolicy(snap, 1, List.of(old));
+        var policy = new OperationalPolicy(snap, 2, List.of(old, revised));
+        var released = pull("PO-2026-13094");
+        assertThatThrownBy(() -> original.validate(snap, List.of(released))).isInstanceOf(PlanValidationException.class);
+        policy.validate(snap, List.of(released));
+        var engine = new SimulationEngine();
+        engine.simulate(snap, List.of(released), policy);
+        for (String id : List.of("PO-2026-13093", "PO-2026-14022"))
+            assertThatThrownBy(() -> policy.validate(snap, List.of(pull(id)))).isInstanceOf(PlanValidationException.class);
+        var eol = snap.skus().values().stream().filter(sku -> sku.lifecycle().equals("EOL")).findFirst().orElseThrow();
+        var pos = new java.util.HashMap<>(snap.pos());
+        pos.put("EOL-TEST", new Po("EOL-TEST", eol.id(), "Northeast", 37, 10, "Factory Scheduled", true, true));
+        var fixture = new Snapshot(snap.id(), snap.skus(), snap.dcs(), snap.weeks(), pos, snap.rates(),
+                snap.history(), snap.promos(), snap.messages(), snap.sources(), snap.hashes(), snap.counts());
+        for (String id : List.of("PO-2026-10001", "EOL-TEST"))
+            assertThatThrownBy(() -> engine.simulate(fixture, List.of(pull(id)), policy))
+                    .isInstanceOfSatisfying(PlanValidationException.class, e -> assertThat(e.violations().getFirst().code()).isEqualTo("PO_LOCKED"));
+    }
+
+    private static Action pull(String po) {
+        return new Action(ActionType.PULL_FORWARD, null, null, null, null, null, 1, po);
+    }
+
+    @Test void executiveWalkthroughUsesMatchedHistoryAndCurrentDraftCosts() {
+        assertThat(planning.compareSellOut("Coastal", "W31")).contains("same 80 products", "5,083", "5,114", "40 products", "unknown");
+        var action = new Action(ActionType.TRANSFER, "AP-RF01", "West", "Northeast", "Expedited_Team", 34, 450, null);
+        assertThat(planning.approvalNote(data.snapshot().id(), List.of(action)))
+                .contains("Lost margin", "OTIF penalties", "$36,900.00", "MSG-168", "MSG-182", "combined cap 650");
+        assertThat(planning.approvalNote(data.snapshot().id(), List.of())).contains("Add an adjustment");
     }
 
     @Test void staleSnapshotAndInvalidActionsAreSafeClientErrors() throws Exception {

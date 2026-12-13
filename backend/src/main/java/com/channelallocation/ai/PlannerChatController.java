@@ -61,6 +61,8 @@ public class PlannerChatController {
                     .toolCallbacks(tools).build();
             var system = new SystemMessage("""
                     You help a planner across the entire W34–W41 portfolio. A product open in the UI never sets chat scope.
+                    For retailer sales or sell-out history use compareRetailerWeeks. Pass an unqualified week as Wnn.
+                    For a leadership summary, approval note or sign-off draft use draftApprovalNote.
                     For forecast fulfillment, fill rate, shortages, stock levels, or how to meet demand, call reviewFulfillment.
                     Use "all" for sku and region unless the user names a scope or clearly refers to one in a follow-up.
                     A new portfolio-wide question resets any earlier product or transfer scope.
@@ -104,6 +106,22 @@ public class PlannerChatController {
         private final Request request;
         private Reply result;
         PreviewTools(Request request) { this.request = request; }
+
+        @Tool(description="Compare a retailer's weekly consumer sell-out against the preceding week with matched reporting coverage. Use retailer name and week Wnn or YYYY-Wnn.")
+        public String compareRetailerWeeks(String retailer, String targetWeek) {
+            result = new Reply(planning.compareSellOut(retailer, targetWeek), null, false);
+            return result.answer();
+        }
+
+        @Tool(description="Draft a leadership approval note grounded in Java's current draft, financial comparison and applicable operations citations.")
+        public String draftApprovalNote() {
+            try {
+                result = new Reply(planning.approvalNote(request.snapshotId(), request.actions()), null, false);
+            } catch (PlanValidationException e) {
+                result = blocked("Current draft.", null, e);
+            }
+            return result.answer();
+        }
 
         @Tool(description="Review forecast fulfillment, demand, stock and shortages across W34–W41 and identify where to act to reach 100%. Use all for each unspecified SKU or warehouse. Read-only.")
         public String reviewFulfillment(String sku, String region) {
