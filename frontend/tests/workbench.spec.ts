@@ -3,9 +3,11 @@ import { test, expect } from "@playwright/test";
 test("real data, valid simulation, stale draft, impossible action and restored local draft", async ({ page }) => {
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.goto("/");
+  await page.getByRole("button", { name: "Choose AP-RF01", exact: true }).click();
   await expect(page.getByText("120 of 120 products")).toBeVisible();
   const portfolio = await (await page.request.get("/api/portfolio")).json();
   expect(portfolio.backendVersion).toMatch(/^\d+\.\d+\.\d+.* · [a-f0-9]{10}$/);
+  await page.getByText("Technical details & sources", { exact: true }).click();
   await expect(page.getByText(`Backend ${portfolio.backendVersion}`, { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Simulate changes" })).toHaveCount(0);
   await page.getByRole("button", { name: "Add adjustment" }).click();
@@ -22,13 +24,16 @@ test("real data, valid simulation, stale draft, impossible action and restored l
   await page.getByRole("button", { name: "Simulate changes" }).click();
   await expect(page.locator(".error[role=alert]")).toContainText("available before same-week transfers");
   await page.reload();
-  await expect(page.getByText("Draft restored from this device. Simulate to refresh its results.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Simulate changes", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Choose AP-RF01", exact: true }).click();
+  await page.getByRole("button", { name: "Add adjustment", exact: true }).click();
   await expect(page.getByRole("button", { name: "Remove action 2" })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
 test("filters, history and mobile layout remain usable", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Choose AP-RF01", exact: true }).click();
   await expect(page.getByText("120 of 120 products")).toBeVisible();
   await page.getByLabel("Find a product").fill("AP-RF01");
   await expect(page.getByText("1 of 120 products")).toBeVisible();
@@ -46,6 +51,7 @@ test("filters, history and mobile layout remain usable", async ({ page }) => {
 
 test("a saved server draft reopens in a fresh browser context", async ({ page, browser }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Choose AP-RF01", exact: true }).click();
   await page.getByRole("button", { name: "Add adjustment" }).click();
   await page.getByRole("button", { name: "Save plan" }).click();
   await expect(page).toHaveURL(/draft=[\w-]+/);
@@ -53,7 +59,9 @@ test("a saved server draft reopens in a fresh browser context", async ({ page, b
   try {
     const reopened = await second.newPage();
     await reopened.goto(page.url());
-    await expect(reopened.getByText("Opened server draft · version 1.")).toBeVisible();
+    await reopened.getByRole("button", { name: "Choose AP-RF01", exact: true }).click();
+    await expect(reopened.getByRole("button", { name: "Save plan", exact: true })).toHaveCount(0);
+    await reopened.getByRole("button", { name: "Add adjustment", exact: true }).click();
     await expect(reopened.getByRole("button", { name: "Remove action 1" })).toBeVisible();
     await page.getByRole("button", { name: "Save plan" }).click();
     await expect(page.getByText(/Saved version 2/)).toBeVisible();
@@ -66,6 +74,7 @@ test("a saved server draft reopens in a fresh browser context", async ({ page, b
 
 test("draft controls appear after adding and hide when emptied", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Choose AP-RF01", exact: true }).click();
   const add = page.getByRole("button", { name: "Add adjustment", exact: true });
   const simulate = page.getByRole("button", { name: "Simulate changes" });
   const save = page.getByRole("button", { name: "Save plan", exact: true });
@@ -87,13 +96,14 @@ test("draft controls appear after adding and hide when emptied", async ({ page }
 
 test("regional issues filter products and carry region into inventory and transfers", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Choose AP-RF01", exact: true }).click();
   const data = await (await page.request.get("/api/portfolio")).json();
   for (const [region, kind] of [["Northeast", "shortage"], ["West", "overflow"]]) {
     await page.getByRole("button", { name: new RegExp(`^${region} ${kind === "shortage" ? "demand shortfall" : "extra storage cost"}:`) }).click();
     const affected = data.products.filter((p: { regions: { dc: string; shortUnits: number; overflowCost: number }[] }) => p.regions.some(r => r.dc === region && (kind === "shortage" ? r.shortUnits > 0 : r.overflowCost > 0)));
     await expect(page.locator(".product-link")).toHaveCount(affected.length);
     const product = page.locator(".product-link").first();
-    const sku = (await product.innerText()).split("\n")[0];
+    const sku = (await product.getAttribute("data-sku"))!;
     await product.click();
     await expect(page.locator(".dc-tabs button[aria-pressed=true]")).toHaveText(region);
     await expect(page.locator("#draft")).toContainText(sku);
@@ -107,6 +117,7 @@ test("regional issues filter products and carry region into inventory and transf
 
 test("connected steps advance, navigate back, and invalidate results after edits", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Choose AP-RF01", exact: true }).click();
   const progress = page.getByRole("navigation", { name: "Planning progress" });
   await expect(progress.getByRole("button", { name: "4. Results" })).toBeDisabled();
   await page.getByRole("button", { name: /^Northeast demand shortfall:/ }).click();
@@ -125,4 +136,63 @@ test("connected steps advance, navigate back, and invalidate results after edits
   await expect(progress.getByRole("button", { name: "4. Results" })).toBeDisabled();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("regional drill-down requires a choice and restored changes stay hidden until add", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#draft")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Northeast demand shortfall:/ }).click();
+  await expect(page.locator(".product-link[aria-pressed=true]")).toHaveCount(0);
+  await expect(page.locator("#item")).toHaveCount(0);
+  await page.getByRole("button", { name: "Choose AP-RF01", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Add adjustment", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Simulate changes", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Add adjustment", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Simulate changes", exact: true })).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Choose AP-RF01", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Simulate changes", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Proposed changes", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Clear selection", exact: true }).click();
+  await expect(page.locator("#draft")).toHaveCount(0);
+});
+
+test("end-of-life issue presets editable region and issue filters without choosing a product", async ({ page }) => {
+  await page.goto("/");
+  const data = await (await page.request.get("/api/portfolio")).json();
+  const region = data.baseline.regions.find((r: { eolProducts: number }) => r.eolProducts > 0);
+  expect(region).toBeTruthy();
+  await page.getByRole("button", { name: `${region.dc} end-of-life products: ${region.eolProducts}`, exact: true }).click();
+  await expect(page.getByLabel("Region", { exact: true })).toHaveValue(region.dc);
+  await expect(page.getByLabel("Issue", { exact: true })).toHaveValue("eol");
+  await expect(page.locator(".choose-product")).toHaveCount(region.eolProducts);
+  await expect(page.locator("#draft")).toHaveCount(0);
+  await page.getByLabel("Region", { exact: true }).selectOption("Northeast");
+  await page.getByLabel("Issue", { exact: true }).selectOption("shortage");
+  const affected = data.products.filter((p: { regions: { dc: string; shortUnits: number }[] }) => p.regions.some(r => r.dc === "Northeast" && r.shortUnits > 0));
+  await expect(page.locator(".choose-product")).toHaveCount(affected.length);
+  await page.getByLabel("Region", { exact: true }).selectOption("all");
+  await page.getByLabel("Issue", { exact: true }).selectOption("all");
+  await expect(page.locator(".choose-product")).toHaveCount(120);
+});
+
+test("product and select headers stay above frozen columns while scrolling", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("120 of 120 products")).toBeVisible();
+  const table = page.locator(".product-table");
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await table.scrollIntoViewIfNeeded();
+    await table.evaluate(el => { el.scrollTop = 800; el.scrollLeft = 240; });
+    for (const name of ["Product", "Select"]) {
+      const header = table.getByRole("columnheader", { name, exact: true });
+      await expect(header).toBeVisible();
+      expect(await header.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        const scroller = el.closest(".product-table")!.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        return Math.abs(rect.top - scroller.top) <= 2 && (hit === el || el.contains(hit));
+      })).toBe(true);
+    }
+  }
 });
