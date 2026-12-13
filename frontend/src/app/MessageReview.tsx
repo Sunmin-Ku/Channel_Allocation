@@ -26,8 +26,8 @@ export function MessageReview() {
     }
   }
 
-  return <section>
-    <h3>Review an operations message</h3>
+  return <section className="message-review">
+    <p className="review-intro">Choose a message to see a summary and source excerpt.</p>
     <form onSubmit={submit}>
       <label>Message row (1–240)<input required type="number" min="1" max="240" value={row}
         disabled={busy} onChange={e => { setRow(e.target.value); setReview(null); setError(""); }} /></label>

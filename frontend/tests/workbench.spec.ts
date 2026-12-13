@@ -4,10 +4,11 @@ test("real data, valid simulation, stale draft, impossible action and restored l
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.goto("/");
   await expect(page.getByText("120 of 120 products")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Approve plan · unavailable" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Simulate eight-week impact" })).toHaveCount(0);
   await page.getByRole("button", { name: "Add to draft" }).click();
+  await expect(page.getByRole("button", { name: "Approve plan · unavailable" })).toBeDisabled();
   await page.getByRole("button", { name: "Simulate eight-week impact" }).click();
-  await expect(page.getByText("Current Java result · operational validation pending")).toBeVisible();
+  await expect(page.getByText("Simulation current · operational validation pending")).toBeVisible();
   await expect(page.getByText("Proposed balances")).toBeVisible();
   await page.getByLabel("Quantity", { exact: true }).fill("999999");
   await page.getByRole("button", { name: "Add to draft" }).click();
@@ -40,7 +41,7 @@ test("filters, history and mobile layout remain usable", async ({ page }) => {
 test("a saved server draft reopens in a fresh browser context", async ({ page, browser }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Add to draft" }).click();
-  await page.getByRole("button", { name: "Save server draft" }).click();
+  await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page).toHaveURL(/draft=[\w-]+/);
   const second = await browser.newContext();
   try {
@@ -48,11 +49,32 @@ test("a saved server draft reopens in a fresh browser context", async ({ page, b
     await reopened.goto(page.url());
     await expect(reopened.getByText("Opened server draft · version 1.")).toBeVisible();
     await expect(reopened.getByRole("button", { name: "Remove action 1" })).toBeVisible();
-    await page.getByRole("button", { name: "Save server draft" }).click();
+    await page.getByRole("button", { name: "Save draft" }).click();
     await expect(page.getByText(/Saved version 2/)).toBeVisible();
-    await reopened.getByRole("button", { name: "Save server draft" }).click();
+    await reopened.getByRole("button", { name: "Save draft" }).click();
     await expect(reopened.locator("#draft").getByRole("alert")).toContainText("A newer version is saved");
   } finally {
     await second.close();
   }
+});
+
+test("draft controls appear after adding and hide when emptied", async ({ page }) => {
+  await page.goto("/");
+  const add = page.getByRole("button", { name: "Add to draft", exact: true });
+  const simulate = page.getByRole("button", { name: "Simulate eight-week impact" });
+  const save = page.getByRole("button", { name: "Save draft", exact: true });
+  await expect(add).toBeVisible();
+  await add.hover();
+  await expect(add).toHaveCSS("cursor", "pointer");
+  await expect(simulate).toHaveCount(0);
+  await expect(save).toHaveCount(0);
+  await add.click();
+  await expect(simulate).toBeVisible();
+  await expect(save).toBeVisible();
+  await page.getByRole("button", { name: "Remove action 1" }).click();
+  await expect(simulate).toHaveCount(0);
+  await add.click();
+  await page.getByRole("button", { name: "Clear draft", exact: true }).click();
+  await expect(save).toHaveCount(0);
+  await expect(add).toBeVisible();
 });
