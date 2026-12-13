@@ -249,8 +249,11 @@ test("transfer chat remembers the blocked move and only adds the reviewed altern
   await expect(page.getByRole("log")).toContainText("MSG-168");
   const apply = page.getByRole("button", { name: "Add to draft and review results" });
   await expect(apply).toHaveCount(0);
-  await page.getByRole("button", { name: "Hide assistant" }).click();
-  await page.getByRole("button", { name: "Open assistant", exact: true }).first().click();
+  await expect(page.getByRole("button", { name: "Open AI assistant", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Hide AI assistant" }).click();
+  await expect(page.locator("#planner-assistant")).toBeHidden();
+  await page.getByRole("button", { name: "Open AI assistant", exact: true }).click();
+  await expect(page.getByLabel("Message AI assistant")).toBeFocused();
   await page.getByRole("button", { name: "What if I wait until W35?" }).click();
   await expect(page.getByRole("log")).toContainText("MSG-231");
   await apply.click();
@@ -265,7 +268,7 @@ test("assistant outage preserves the question and manual planning", async ({ pag
   await page.goto("/");
   await page.getByRole("button", { name: "Try the W34 fridge transfer" }).click();
   await expect(page.locator("#planner-assistant").getByRole("alert")).toContainText("Retry");
-  await expect(page.getByLabel("Ask the planning assistant")).toHaveValue(/651/);
+  await expect(page.getByLabel("Message AI assistant")).toHaveValue(/651/);
   await page.getByRole("button", { name: "Choose AP-RF01", exact: true }).click();
   await page.getByRole("button", { name: "Add adjustment", exact: true }).click();
   await page.getByRole("button", { name: "Simulate changes", exact: true }).click();

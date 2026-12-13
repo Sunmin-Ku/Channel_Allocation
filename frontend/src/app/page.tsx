@@ -226,11 +226,11 @@ export default function Workbench() {
   return <div className="shell"><a className="skip-link" href="#main-content">Skip to workbench</a>
     <div className="workspace">
     <main id="main-content">
-      <div className="page-heading planner-header"><h1>Inventory planner</h1><button disabled={!portfolio} aria-controls="planner-assistant"
-        onClick={() => { setAssistant(true); requestAnimationFrame(() => document.getElementById("planner-question")?.focus()); }}>Open assistant</button></div>
+      <div className="page-heading planner-header"><h1>Inventory planner</h1>{!assistant && <button disabled={!portfolio} aria-controls="planner-assistant"
+        onClick={() => { setAssistant(true); requestAnimationFrame(() => document.getElementById("planner-question")?.focus()); }}>Open AI assistant</button>}</div>
       {portfolio && <FinancialOverview baseline={comparison?.baseline ?? portfolio.baseline} planned={planned} savings={comparison?.netSavings}/>}
       {portfolio && <section id="planner-assistant" className="panel chat-panel" hidden={!assistant}>
-        <div className="chat-heading"><h2>Planning assistant</h2><button onClick={() => setAssistant(false)}>Hide assistant</button></div>
+        <div className="chat-heading"><h2>Planning assistant</h2><button onClick={() => setAssistant(false)}>Hide AI assistant</button></div>
         <PlannerChat snapshotId={portfolio.snapshotId} actions={actions} version={version.current}
           onApply={(action, previewVersion) => {
             if (previewVersion !== version.current) return;

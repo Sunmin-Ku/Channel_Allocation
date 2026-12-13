@@ -176,7 +176,7 @@ main { max-width: 1600px; }
 .active-filter { color: var(--primary); }
 .active-filter select { background: var(--select); border-color: #64877b; box-shadow: inset 0 0 0 1px #64877b; }
 .reset-filters { align-self: end; min-height: 40px; font-size: 12px; }
-.product-action { text-align: right; width: 112px; white-space: nowrap; }
+.product-action { text-align: center; width: 112px; white-space: nowrap; }
 .product-table td.product-action, .product-table th.product-action { position: sticky; right: 0; background: var(--surface); z-index: 1; border-left: 1px solid var(--border); }
 .product-table th.product-action { background: #f8faf9; z-index: 2; }
 .product-table .selected-row td.product-action { background: var(--select); }

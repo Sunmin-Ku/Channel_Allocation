@@ -57,8 +57,7 @@ export function PlannerChat({ snapshotId, actions, version, onApply }: Props) {
     {latest?.canAdd && latest.scenario && latest.version === version &&
       <button className="primary" disabled={!!pending} onClick={() => onApply(latest.scenario!, latest.version)}>Add to draft and review results</button>}
     <form onSubmit={e => { e.preventDefault(); void send(question); }}>
-      <label htmlFor="planner-question">Ask the planning assistant</label>
-      <div className="chat-compose"><input id="planner-question" required maxLength={1600} value={question} disabled={!!pending}
+      <div className="chat-compose"><input id="planner-question" aria-label="Message AI assistant" required maxLength={1600} value={question} disabled={!!pending}
         onChange={e => setQuestion(e.target.value)} placeholder="Ask about all products, a region or a specific SKU"/>
         <button className="primary" disabled={!!pending || !question.trim()}>Send</button></div>
     </form>
