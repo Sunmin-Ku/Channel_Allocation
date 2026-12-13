@@ -7,7 +7,7 @@ type Costs = { lostMargin: number; compliance: number; freight: number; poFees: 
 type Summary = { regions: { dc: string; shortUnits: number; overflowCost: number }[]; costs: Costs; totalCost: number; fillRate: number; demandUnits: number; fulfilledUnits: number; stockoutDcWeeks: number; overflowDcWeeks: number; terminalInTransitUnits: number; deferredUnits: number };
 type Sku = { id: string; name: string; category: string; tier: string; lifecycle: string; margin: number; holding: number };
 type Product = { sku: Sku; totalCost: number; shortUnits: number; shortageWeeks: number; overflowWeeks: number };
-type Portfolio = { snapshotId: string; ruleStatus: string; engineVersion: string; baseline: Summary; products: Product[]; dcs: string[]; sourceCounts: Record<string, number>; warnings: string[] };
+type Portfolio = { backendVersion?: string; snapshotId: string; ruleStatus: string; engineVersion: string; baseline: Summary; products: Product[]; dcs: string[]; sourceCounts: Record<string, number>; warnings: string[] };
 type Balance = { sku: string; dc: string; week: number; opening: number; factoryReceipts: number; transferIn: number; transferOut: number; demand: number; fulfilled: number; shortUnits: number; ending: number; wos: number | null; overflowUnits: number; costs: Costs };
 type Po = { id: string; sku: string; dc: string; week: number; units: number; status: string; canPull: boolean; canDefer: boolean };
 type History = { week: string; region_dc: string; sell_in_units: string; sell_out_units: string; edi_feed_status: string };
@@ -160,7 +160,7 @@ export default function Workbench() {
 
   return <div className="shell"><a className="skip-link" href="#main-content">Skip to workbench</a>
     <aside className="sidebar"><div className="wordmark">CA<span>CHANNEL ALLOCATION</span></div><div className="nav-label">Planning workspace</div><a className="nav-active" href="#portfolio">Portfolio & scenarios</a><a href="#item">Product detail</a><a href="#draft">Draft actions <span>{actions.length}</span></a><div className="sidebar-foot"><span className="cycle-dot"/> W34 planning snapshot<br/><small>8 weeks · 5 distribution centers</small><p>Inventory simulations<br/>Original source data</p></div></aside>
-    <div className="workspace"><header className="topbar"><div>Operations <span>/</span> Allocation workbench</div><button onClick={() => setAssistant(!assistant)} aria-expanded={assistant}>Open assistant</button></header>
+    <div className="workspace"><header className="topbar"><div>Operations <span>/</span> Allocation workbench<small className="backend-version">Backend {portfolio?.backendVersion ?? (loading ? "loading…" : "version unavailable")}</small></div><button onClick={() => setAssistant(!assistant)} aria-expanded={assistant}>Open assistant</button></header>
     <main id="main-content">
       <div className="page-heading"><div><div className="eyebrow">Planning horizon · W34—W41</div><h1>Inventory, in the right place.</h1><p>Find regional exceptions. Compare a draft against doing nothing.</p></div><span className="status-pill">Development preview</span></div>
       {error && !portfolio && <div className="error" role="alert">{error} {!portfolio && <button onClick={load}>Retry connection</button>}</div>}

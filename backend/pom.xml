@@ -19,6 +19,26 @@
     <dependency><groupId>org.springframework.ai</groupId><artifactId>spring-ai-starter-model-anthropic</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc-test</artifactId><scope>test</scope></dependency>
   </dependencies>
-  <build><plugins><plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin></plugins></build>
+  <build><plugins>
+    <!-- The same backend sources produce the same label inside Docker and on a developer machine. -->
+    <plugin>
+      <groupId>org.apache.maven.plugins</groupId>
+      <artifactId>maven-antrun-plugin</artifactId>
+      <version>3.1.0</version>
+      <executions><execution>
+        <id>backend-version</id>
+        <phase>generate-resources</phase>
+        <goals><goal>run</goal></goals>
+        <configuration><target>
+          <checksum algorithm="SHA-256" totalproperty="backend.source.hash" todir="${project.build.directory}/source-checksums" forceoverwrite="true">
+            <fileset dir="${project.basedir}" includes="pom.xml,src/main/**/*"/>
+          </checksum>
+          <mkdir dir="${project.build.outputDirectory}/META-INF"/>
+          <echo file="${project.build.outputDirectory}/META-INF/workbench-version.properties">version=${project.version}
+source=${backend.source.hash}</echo>
+        </target></configuration>
+      </execution></executions>
+    </plugin>
+    <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin></plugins></build>
 </project>
 

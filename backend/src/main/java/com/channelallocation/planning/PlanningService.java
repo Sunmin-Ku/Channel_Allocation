@@ -18,11 +18,17 @@ public class PlanningService {
     private final DataService data;
     private final SimulationEngine engine=new SimulationEngine();
     private final Result baseline;
+    private final String backendVersion;
     private final Optional<CarrierPolicy> carrierPolicy;
     private final List<String> warnings;
 
     public PlanningService(DataService data, ObjectMapper json) throws IOException {
         this.data = data;
+        var build = new Properties();
+        try (var input = new ClassPathResource("META-INF/workbench-version.properties").getInputStream()) {
+            build.load(input);
+        }
+        backendVersion = build.getProperty("version") + " · " + build.getProperty("source").substring(0, 10);
         var snapshot = data.snapshot();
         baseline = engine.simulate(snapshot, List.of());
         try (var input = new ClassPathResource("rules/carrier-limits.json").getInputStream()) {
@@ -40,7 +46,7 @@ public class PlanningService {
     public record Summary(Costs costs,BigDecimal totalCost,BigDecimal fillRate,long demandUnits,long fulfilledUnits,
                           int stockoutDcWeeks,int overflowDcWeeks,int terminalInTransitUnits,int deferredUnits,List<RegionalExposure> regions) {}
     public record Product(Sku sku,BigDecimal totalCost,int shortUnits,int shortageWeeks,int overflowWeeks) {}
-    public record Portfolio(String snapshotId,String engineVersion,String ruleStatus,Summary baseline,List<Product> products,
+    public record Portfolio(String snapshotId,String engineVersion,String backendVersion,String ruleStatus,Summary baseline,List<Product> products,
                             List<String> dcs,Map<String,Integer> sourceCounts,List<String> warnings) {}
     public record HistorySummary(String dc,int observations,int validSellOutWeeks,BigDecimal averageSellOut,
                                  BigDecimal recentSixWeekAverageSellOut,int recentValidWeeks) {}
@@ -70,7 +76,7 @@ public class PlanningService {
             return new Product(s,rows.stream().map(b->b.costs().total()).reduce(BigDecimal.ZERO,BigDecimal::add),rows.stream().mapToInt(Balance::shortUnits).sum(),
                     (int)rows.stream().filter(b->b.shortUnits()>0).count(),(int)rows.stream().filter(b->b.overflowUnits().signum()>0).count());
         }).sorted(Comparator.comparing(Product::totalCost).reversed().thenComparing(p->p.sku().id())).toList();
-        return new Portfolio(data.snapshot().id(),SimulationEngine.VERSION,"PENDING_EXTRACTION",summary(baseline),products,new TreeSet<>(data.snapshot().dcs().keySet()).stream().toList(),data.snapshot().counts(),warnings);
+        return new Portfolio(data.snapshot().id(),SimulationEngine.VERSION,backendVersion,"PENDING_EXTRACTION",summary(baseline),products,new TreeSet<>(data.snapshot().dcs().keySet()).stream().toList(),data.snapshot().counts(),warnings);
     }
     public Detail detail(String sku){
         Sku item=data.snapshot().skus().get(sku);if(item==null)throw new NoSuchElementException("Unknown SKU");

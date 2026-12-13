@@ -93,3 +93,5 @@ input, select { font-weight: 400; }
 .add-to-draft:not(:disabled) { cursor: pointer; }
 .add-to-draft:hover:not(:disabled) { background: #dce9e2; border-color: #8ca99c; }
 .add-to-draft:active:not(:disabled) { background: #cddfd4; }
+
+.backend-version { display: block; color: var(--muted); font: 12px/1.4 ui-monospace, monospace; }

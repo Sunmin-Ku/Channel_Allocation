@@ -4,6 +4,9 @@ test("real data, valid simulation, stale draft, impossible action and restored l
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.goto("/");
   await expect(page.getByText("120 of 120 products")).toBeVisible();
+  const portfolio = await (await page.request.get("/api/portfolio")).json();
+  expect(portfolio.backendVersion).toMatch(/^\d+\.\d+\.\d+.* · [a-f0-9]{10}$/);
+  await expect(page.getByText(`Backend ${portfolio.backendVersion}`, { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Simulate eight-week impact" })).toHaveCount(0);
   await page.getByRole("button", { name: "Add to draft" }).click();
   await expect(page.getByRole("button", { name: "Approve plan · unavailable" })).toBeDisabled();
