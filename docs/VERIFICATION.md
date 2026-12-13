@@ -1,5 +1,18 @@
 # Verification record
 
+## Executive walkthrough release · December 13
+
+Release `1069b7b` passed the Java, production frontend, PostgreSQL browser and ECR publish jobs in [GitHub Actions](https://github.com/Sunmin-Ku/Channel_Allocation/actions/runs/49158340471). SSM reported a successful rollout on the reviewer EC2 instance. The local and authenticated CloudFront portfolio endpoints both reported backend `0.1.0-SNAPSHOT · 4a7f2ab409`.
+
+| Browser check on localhost and CloudFront | Result |
+|---|---|
+| Open the planner in a fresh session | The opening portfolio summary displayed $7,608,017 before choosing a product. |
+| Ask “Did Coastal sell less in W31?” | The live assistant returned the Java matched-cohort comparison. Sales rose from 5,083 to 5,114 across 80 products. Forty W31 reports were missing and the full retailer total was unknown. |
+| Simulate 450 AP-RF01 units from West to Northeast, expedited in W34 | The product’s planned cost table showed eight weekly rows. The draft projected $255,060 in eight-week net savings. |
+| Ask “Draft the approval note for this plan.” | The note gave lost margin of $896,500 → $708,500, penalties of $131,520 → $62,400, and freight of $0 → $36,900. It cited the 650-unit standard cap (MSG-168) and the $18,000 expedited sign-off threshold (MSG-182). Verification ended at the note preview. |
+
+The Java regression for PO revisions exercised an eligible released PO, the PO still frozen by the replacement, a week outside the replacement interval, and fixed port and EOL locks. The PostgreSQL browser suite also checked the summary before product selection and both weekly cost tables.
+
 ## Four pre-submission checks repeated on December 13
 
 | Check | Observed result |

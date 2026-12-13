@@ -5,7 +5,7 @@
 - The opening portfolio view shows baseline cost, fill rate, stockout and overflow DC-weeks. A current simulation adds the planned figures and net savings. Both product waterfalls expose weekly cost components.
 - The executive copilot compares retailer sell-out using the products reporting in both weeks. Java drafts the approval note from the current simulated actions, financial results and applicable rule citations. The reviewer edits and signs it.
 - A PO-lock message that explicitly replaces an earlier lock message replaces its lock set for the overlapping effective weeks. Other messages and fixed factory, port and lifecycle restrictions still apply. Original evidence stays available.
-- The reviewer stack uses Next.js, Spring Boot and PostgreSQL behind CloudFront. Release checks and historical milestones are in [the verification record](docs/VERIFICATION.md).
+- The reviewer stack uses Next.js, Spring Boot and PostgreSQL behind CloudFront. The executive walkthrough passed on AWS and localhost with backend `4a7f2ab409`. Release checks and historical milestones are in [the verification record](docs/VERIFICATION.md).
 
 ## Purpose and first-screen hierarchy
 

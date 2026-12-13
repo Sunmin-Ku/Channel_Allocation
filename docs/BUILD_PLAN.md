@@ -2,6 +2,8 @@
 
 This is the single plan for the remaining work. **Why** each choice was made lives in [DECISIONS.md](../DECISIONS.md); **what has been proven** lives in [VERIFICATION.md](VERIFICATION.md). When the three disagree, update the other two to match this file and DECISIONS.md.
 
+**Current reviewer release.** The executive walkthrough is live on CloudFront at `1069b7b`. Local and hosted verification results are in [the release record](VERIFICATION.md#executive-walkthrough-release--december-13). The milestones below preserve the original build sequence.
+
 **Saturday, Dec 12** — build and release　|　**Sunday, Dec 13** — independent review
 
 | Verified through CloudFront | Next | Remaining |
