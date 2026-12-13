@@ -4,10 +4,10 @@
 
 | Check | Evidence |
 |---|---|
-| Live structured extraction | Spring Boot 4, Spring AI 2.x and Sonnet 5.5 at high effort returned schema-valid results with adaptive thinking. Both extractors omit temperature, top-p and top-k. The synthetic quote test verifies the response against the input. |
+| Live structured extraction | Spring Boot 4, Spring AI 2.x and Sonnet 5.5 at high effort returned schema-valid results with adaptive thinking. Both extractors omit temperature, top-p and top-k. The synthetic quote test verified the live response against the input. A separate loopback capture of the serialized SDK request confirmed model, adaptive thinking, high effort and JSON Schema, with all three sampling fields absent. |
 | Starter coverage | 240 source messages, 44 distinct normalized bodies and 44 live extractions. The release bundle is keyed by the message file hash, model and prompt version. Every extracted quote was checked against its source body. |
 | Unseen revision | An isolated live test published a W35 limit of 600 followed by a named revision to 700. Java rejected 651 with the first citation and accepted it with the second. |
-| Financial integrity | A West overflow revision increased baseline and draft costs. The earlier approval retained its original amounts. Stale submissions and conflicting request-ID reuse were rejected. |
+| Financial integrity | A West overflow revision increased baseline and draft costs. The earlier approval retained its original amounts. Stale submissions and conflicting request-ID reuse were rejected. The entire signed ledger entry matched after restarting the file-backed Java service. |
 | Reviewer workflow | All 14 Playwright tests passed locally. The ledger test required sign-off for $36,900 expedited freight, approved one saved version, and reopened its record and fee in a fresh session. |
 | EC2 configuration | SSM reported the running backend provider as `anthropic`, key present, `curl` present and starter data present. No credential values were collected. |
 

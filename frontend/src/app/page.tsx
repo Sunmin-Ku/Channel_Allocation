@@ -4,7 +4,7 @@ import { ApprovalPanel, AllocationLedger, type FinanceCheck } from "./ApprovalPa
 import { AddOpsMessage } from "./AddOpsMessage";
 import { PlannerChat } from "./PlannerChat";
 import { MessageReview } from "./MessageReview";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 type Costs = { lostMargin: number; compliance: number; freight: number; poFees: number; holding: number; overflow: number };
 type Summary = { regions: { dc: string; shortUnits: number; overflowCost: number; eolProducts: number; stockOnHand: number }[]; costs: Costs; totalCost: number; fillRate: number; demandUnits: number; fulfilledUnits: number; stockoutDcWeeks: number; overflowDcWeeks: number; terminalInTransitUnits: number; deferredUnits: number };
@@ -169,13 +169,16 @@ export default function Workbench() {
     const blob = new Blob([JSON.stringify({ snapshotId: portfolio?.snapshotId, actions }, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "allocation-draft.json"; a.click(); URL.revokeObjectURL(url);
   }
+  const [navigation, setNavigation] = useState<{ step: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!navigation) return;
+    const target = document.getElementById(["", "regional-issues", "portfolio", "draft", "results"][navigation.step]);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
+  }, [navigation]);
   function goToStep(step: number) {
     setActiveStep(step);
-    requestAnimationFrame(() => {
-      const target = document.getElementById(["", "regional-issues", "portfolio", "draft", "results"][step]);
-      target?.focus({ preventScroll: true });
-      target?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
-    });
+    setNavigation({ step });
   }
   function clearProduct() {
     setSelected(""); setDetail(null); setProductChosen(false); setSelectedIssue(null); setShowChanges(false); setDetailError(""); setActiveStep(2);
