@@ -1,5 +1,20 @@
 # Verification record
 
+## Four pre-submission checks repeated on December 13
+
+| Check | Observed result |
+|---|---|
+| Reviewer message and simulation | The opt-in Spring MVC test posted two synthetic notices through `POST /api/ops-messages` with the real Anthropic provider and an isolated database. A W35 allowance of 600 blocked 651 units. A revision naming the first notice raised the allowance to 700 and the same transfer passed with the new citation. |
+| Approval audit | A saved two-line PO plan was approved and read back from ledger history. Bringing two units forward from W37 to W36 recorded $110 in W36. Deferring three W38 units past W41 recorded $36 in W38. The recorded net savings matched the simulated comparison. The transfer approval test also covered required sign-off, retry handling and preservation of the signed costs after an overflow-rate change. |
+| Provider request | A live synthetic message review returned a verified source quote. A separate loopback capture of the SDK request showed `claude-sonnet-5-5`, adaptive thinking, high effort and JSON Schema output. The serialized request omitted `temperature`, `top_p` and `top_k`. |
+| Hosted reviewer environment | The authenticated CloudFront portfolio, rule evidence and ledger GET endpoints returned 200. The live browser displayed the ledger and the message publishing form. SSM confirmed that the running Java container selected Anthropic, had a key present, could read the starter feed, and passed its curl healthcheck. The running backend, database and frontend had limits of 2 GiB, 1 GiB and 512 MiB respectively. Synthetic rule publications and approvals used isolated test databases. |
+
+To repeat the live revision test with a server-side `ANTHROPIC_API_KEY` configured, run the following from the repository root:
+
+```bash
+LIVE_OPS_UPDATE=true mvn -f backend/pom.xml -Dtest=LiveOperationalUpdateTest test
+```
+
 ## Submission checks on December 13
 
 | Check | Evidence |

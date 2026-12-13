@@ -23,6 +23,7 @@ services:
     environment:
       WORKBENCH_CLOUD_ORIGIN: ${WORKBENCH_CLOUD_ORIGIN:-false}
       ORIGIN_SECRET: ${ORIGIN_SECRET:-}
+      STARTER_DATA_DIR: /app/data
       DATABASE_URL: jdbc:postgresql://db:5432/allocation
       DATABASE_USER: ${DATABASE_USER:-workbench}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}

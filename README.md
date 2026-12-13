@@ -4,7 +4,7 @@ An internal planning workbench for a US appliance manufacturer: inspect regional
 
 **Reviewer demo** — [Open the planner](https://d2hw8ks5ny3das.cloudfront.net/) or [inspect the portfolio API](https://d2hw8ks5ny3das.cloudfront.net/api/portfolio). Use the reviewer login supplied separately. The same login protects the page and API.
 
-**Ask across the portfolio.** In the planning assistant, select **How can we reach 100% fulfillment?** to see projected W34–W41 service and the earliest shortages across all warehouses. A product open in the workbench does not filter the conversation. Name a product or warehouse in your question to narrow the answer.
+**Ask across the portfolio (latest local build).** In the planning assistant, select **How can we reach 100% fulfillment?** to see projected W34–W41 service and the earliest shortages across all warehouses. A product open in the workbench does not filter the conversation. Name a product or warehouse in your question to narrow the answer.
 
 **Explore a regional issue.** Select **Explore end-of-life stock** to see how many distinct discontinued products each warehouse holds. The assistant uses the baseline to explain shortages, storage costs and stock remaining at W41. You can ask about an individual region before trying any changes.
 
@@ -14,10 +14,10 @@ An internal planning workbench for a US appliance manufacturer: inspect regional
 
 **Test an unseen message.** Start with an empty draft. The review environment shares one rule set. Use a local instance for experiments you want to keep private.
 
-1. Choose AP-RF01 and preview 651 units from West to Northeast by standard freight in W35. With the original starter rules, this passes the carrier check.
+1. Click **Choose** on the AP-RF01 row in the product table. Under **Add adjustments**, select **Move stock between warehouses**, **West** to **Northeast**, ship week **W35**, **Standard**, and quantity **651**. Click **Add adjustment**, then **Simulate changes**. With the starter rules, the plan reaches **Review results**. Keep this single adjustment in the draft for steps 2–4.
 2. Open **Review operations messages** at the foot of the page. Under **Add ops message**, enter a new notice in your own words, for example “For W35 only, West can send at most 600 units in total to Northeast by standard LTL.” Select **Extract and publish**. Copy the displayed source ID and rule version.
 3. Close the panel and select **Simulate changes** again. Java flags 651 against the new 600-unit limit and cites the new source. W34 still uses MSG-168.
-4. Publish a second message naming the first source ID, for example “Replacing [source ID], West to Northeast standard LTL has no unit cap in W35. Other weeks stay as scheduled.” Simulate the W35 plan again. The extracted revision restores uncapped service. Inspect citations and version history via `GET /api/ops-messages/rules`.
+4. Publish a second message naming the first source ID, for example “Replacing [source ID], West to Northeast standard LTL has no unit cap in W35. Other weeks stay as scheduled.” Simulate the W35 plan again. The extracted revision restores uncapped service. Open `/api/ops-messages/rules` on the same site to inspect the current rule version, source IDs and quoted evidence.
 5. To exercise finance sign-off separately, start a fresh draft for 450 units of AP-RF01, West to Northeast, expedited in W34. Simulate and select **Save reviewed version**. The $36,900 weekly freight exceeds MSG-182’s $18,000 threshold. Enter the reviewer name and executive justification, then **Approve plan**. Refresh and expand the entry in **Allocation ledger**. Drafts and approvals are separate records.
 
 **Rule inputs and costs.** The release contains schema-validated Sonnet output for the 44 distinct starter bodies. Java links these back to all 240 timestamps and message IDs in SQL. Reviewer updates use the same extractor. Simulations retrieve the current version, apply lane and PO restrictions, price overflow by region and effective week, and calculate weekly expedited spend. The starter West bulletin confirms the existing $6 overflow rate, so the initial baseline stays at $7,608,017. A changed billing rate reprices both the baseline and the draft. Each approval preserves the comparison that the reviewer signed.

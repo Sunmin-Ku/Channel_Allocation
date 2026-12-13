@@ -23,6 +23,23 @@ class ApprovalIntegrationTest {
     @Autowired RuleRepository rules;
     @Autowired JdbcTemplate db;
     @Autowired ObjectMapper json;
+    @Test void approvedPurchaseOrdersRetainActionWeeksArrivalsAndFees() {
+        var actions = List.of(
+                new Action(ActionType.PULL_FORWARD, null, null, null, null, null, 2, "PO-2026-13093"),
+                new Action(ActionType.DEFER, null, null, null, null, null, 3, "PO-2026-14022"));
+        var draft = drafts.save(UUID.randomUUID(), data.snapshot().id(), 0, actions);
+        var preview = planning.simulate(draft.snapshotId(), draft.version(), actions);
+        var approved = ledger.approve(draft.id(), new ApprovalLedger.Request(UUID.randomUUID(),
+                draft.version(), preview.ruleVersion(), "PO reviewer", "Reviewed both factory adjustments."));
+        var entry = ledger.history().stream().filter(e -> e.approvalId().equals(approved.approvalId())).findFirst().orElseThrow();
+        assertThat(entry.netSavings()).isEqualByComparingTo(preview.netSavings());
+        assertThat(entry.audit().lines()).containsExactly(
+                new ApprovalLedger.Line(ActionType.PULL_FORWARD, "AP-RF01", "PO-2026-13093", null, "Northeast", null,
+                        2, 36, 37, 36, BigDecimal.valueOf(110)),
+                new ApprovalLedger.Line(ActionType.DEFER, "AP-RF01", "PO-2026-14022", null, "Northeast", null,
+                        3, 38, 38, null, BigDecimal.valueOf(36)));
+    }
+
     @Test void approvalIsVersionedIdempotentAndRetainsOriginalCostsAfterNewBillingRule(){
         var snapshot=data.snapshot().id();
         var actions=List.of(new Action(ActionType.TRANSFER,"AP-RF01","West","Northeast","Expedited_Team",34,450,null));
