@@ -294,3 +294,16 @@ test("a signed approval survives a new browser session with its fees and savings
     await expect(reopened.getByText(/TRANSFER · 450 × AP-RF01/).last()).toContainText("$36,900.00");
   } finally { await fresh.close(); }
 });
+
+test("a product open in the workbench does not scope a portfolio question", async ({ page }) => {
+  await page.route("**/api/assistant", async route => {
+    const body = route.request().postDataJSON();
+    expect(body).not.toHaveProperty("selectedSku");
+    expect(body.question).toContain("100% forecast fulfillment");
+    await route.fulfill({ json: { answer: "All products · all warehouses", scenario: null, canAdd: false } });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Choose AP-RF01", exact: true }).click();
+  await page.getByRole("button", { name: "How can we reach 100% fulfillment?" }).click();
+  await expect(page.getByRole("log")).toContainText("All products · all warehouses");
+});

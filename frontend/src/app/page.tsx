@@ -230,7 +230,7 @@ export default function Workbench() {
         onClick={() => { setAssistant(true); requestAnimationFrame(() => document.getElementById("planner-question")?.focus()); }}>Open assistant</button></div>
       {portfolio && <section id="planner-assistant" className="panel chat-panel" hidden={!assistant}>
         <div className="chat-heading"><h2>Planning assistant</h2><button onClick={() => setAssistant(false)}>Hide assistant</button></div>
-        <PlannerChat snapshotId={portfolio.snapshotId} selectedSku={selected} actions={actions} version={version.current}
+        <PlannerChat snapshotId={portfolio.snapshotId} actions={actions} version={version.current}
           onApply={(action, previewVersion) => {
             if (previewVersion !== version.current) return;
             const proposed = [...actions, action];

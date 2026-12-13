@@ -87,6 +87,30 @@ class ApplicationIntegrationTest {
         assertThat(planning.endOfLifeExposure("West").regions()).hasSize(1);
     }
 
+    @Test void portfolioFulfillmentIgnoresWorkspaceSelectionAndUsesTheCurrentDraft() {
+        ChatModel model = prompt -> {
+            assertThat(prompt.getUserMessage().getText()).doesNotContain("selectedSku", "AP-CK07");
+            var tool = new AssistantMessage.ToolCall("example", "function", "reviewFulfillment",
+                    "{\"sku\":\"all\",\"region\":\"all\"}");
+            var output = AssistantMessage.builder().toolCalls(List.of(tool)).build();
+            return new ChatResponse(List.of(new Generation(output, ChatGenerationMetadata.builder().finishReason("tool_use").build())));
+        };
+        var beans = new StaticListableBeanFactory();
+        beans.addBean("model", model);
+        var chat = new PlannerChatController(beans.getBeanProvider(ChatModel.class), planning, data, json);
+        var snapshot = data.snapshot().id();
+        var question = "How can we reach 100% forecast fulfillment?";
+        var baseline = chat.chat(new PlannerChatController.Request(snapshot, question, "AP-CK07", List.of(), List.of()));
+        var move = new com.channelallocation.domain.Model.Action(com.channelallocation.domain.Model.ActionType.TRANSFER,
+                "AP-RF01", "West", "Northeast", "Standard_LTL", 34, 450, null);
+        var draft = chat.chat(new PlannerChatController.Request(snapshot, question, null, List.of(), List.of(move)));
+        var planned = planning.simulate(snapshot, 0, List.of(move)).planned();
+        assertThat(baseline.answer()).contains("Baseline · All products · all warehouses", "340,484 forecast units", "earliest shortages");
+        assertThat(draft.answer()).contains("Current draft · All products", "%,d of %,d".formatted(planned.fulfilledUnits(), planned.demandUnits()));
+        assertThat(draft.scenario()).isNull();
+        assertThat(draft.canAdd()).isFalse();
+    }
+
     @Test void staleSnapshotAndInvalidActionsAreSafeClientErrors() throws Exception {
         mvc.perform(post("/api/simulations").contentType(MediaType.APPLICATION_JSON).content("{\"snapshotId\":\"old\",\"draftVersion\":0,\"actions\":[]}"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STALE_SNAPSHOT"));

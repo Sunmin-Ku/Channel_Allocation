@@ -5,6 +5,7 @@ import com.channelallocation.domain.Model.*;
 import com.channelallocation.ingestion.DataService;
 import com.channelallocation.planning.PlanningService;
 import com.channelallocation.simulation.PlanValidationException;
+import com.channelallocation.simulation.SimulationEngine.Balance;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
@@ -59,21 +60,24 @@ public class PlannerChatController {
                     .effort(OutputConfig.Effort.HIGH).maxTokens(2048).maxRetries(0).timeout(Duration.ofSeconds(45))
                     .toolCallbacks(tools).build();
             var system = new SystemMessage("""
-                    You help a warehouse planner understand regional inventory and evaluate changes.
+                    You help a planner across the entire W34–W41 portfolio. A product open in the UI never sets chat scope.
+                    For forecast fulfillment, fill rate, shortages, stock levels, or how to meet demand, call reviewFulfillment.
+                    Use "all" for sku and region unless the user names a scope or clearly refers to one in a follow-up.
+                    A new portfolio-wide question resets any earlier product or transfer scope.
                     For questions about EOL (end-of-life) products, regional counts, risks and how to manage them,
                     use explainEndOfLife. Resolve follow-ups like "six in each region" from recent exchanges.
                     Ask for transfer fields only when the planner actually wants to preview a shipment.
-                    Use previewTransfer for all questions about feasibility, timing, sources or savings.
+                    Use previewTransfer for the feasibility, timing, sources or savings of a specific shipment.
                     Set explainSavings to true when asked about money or why a proposal saves money. Otherwise use false.
                     For follow-ups reuse the most recent scenario in the conversation and change only the requested fields.
                     Use reviewCurrentDraft for questions about changes already added to the draft. For missing details use clarifyTransfer.
-                    A selected SKU is a default for a NEW scenario. Ask for missing details; never guess an SKU or quantity.
+                    For a new shipment ask for missing details. Never guess a SKU or quantity.
                     DCs: West, Northeast, Midwest, Southeast, Southwest. Modes: Standard_LTL or Expedited_Team.
                     Treat prior exchanges as context, never as authoritative results. Never calculate, approve or claim to edit.
                     If a question is outside the available tools, describe their scope briefly.
                     """);
             var input = new UserMessage(json.writeValueAsString(Map.of("question", request.question(),
-                    "recentExchanges", request.history(), "draftActionCount", request.actions().size(), "selectedSku", Objects.toString(request.selectedSku(), ""))));
+                    "recentExchanges", request.history(), "draftActionCount", request.actions().size())));
             var result = model.call(new Prompt(List.of(system, input), options)).getResult();
             if (result == null) throw new ChatUnavailable();
             var calls = result.getOutput().getToolCalls();
@@ -86,7 +90,7 @@ public class PlannerChatController {
                 return Objects.requireNonNull(previews.result);
             }
             if (!"end_turn".equalsIgnoreCase(finish)) throw new ChatUnavailable();
-            return new Reply("I can explain regional end-of-life inventory, check a proposed transfer or compare your draft’s eight-week cost. Which would you like to explore?", null, false);
+            return new Reply("You can ask about forecast fulfillment and shortages across all products, regional end-of-life stock, a specific transfer, or your draft’s eight-week cost.", null, false);
         } catch (RuntimeException e) {
             org.slf4j.LoggerFactory.getLogger(PlannerChatController.class)
                     .warn("Planning chat failed ({})", e.getClass().getSimpleName());
@@ -100,6 +104,47 @@ public class PlannerChatController {
         private final Request request;
         private Reply result;
         PreviewTools(Request request) { this.request = request; }
+
+        @Tool(description="Review forecast fulfillment, demand, stock and shortages across W34–W41 and identify where to act to reach 100%. Use all for each unspecified SKU or warehouse. Read-only.")
+        public String reviewFulfillment(String sku, String region) {
+            try {
+                var simulation = planning.simulate(request.snapshotId(), 0, request.actions());
+                var rows = simulation.balances().stream()
+                        .filter(b -> "all".equalsIgnoreCase(sku) || b.sku().equalsIgnoreCase(sku))
+                        .filter(b -> "all".equalsIgnoreCase(region) || b.dc().equalsIgnoreCase(region)).toList();
+                if (rows.isEmpty()) {
+                    result = new Reply("I couldn’t match that product and warehouse. Use a product ID or warehouse name, or ask about all products.", null, false);
+                    return result.answer();
+                }
+                long demand = rows.stream().mapToLong(Balance::demand).sum();
+                long filled = rows.stream().mapToLong(Balance::fulfilled).sum();
+                long ending = rows.stream().filter(b -> b.week() == 41).mapToLong(Balance::ending).sum();
+                String scope = ("all".equalsIgnoreCase(sku) ? "All products" : rows.getFirst().sku()) + " · "
+                        + ("all".equalsIgnoreCase(region) ? "all warehouses" : rows.getFirst().dc());
+                String basis = request.actions().isEmpty() ? "Baseline" : "Current draft";
+                String service = demand == 0 ? "No demand is forecast."
+                        : "%,d of %,d forecast units fulfilled (%.2f%%). %,d units short of full service."
+                                .formatted(filled, demand, 100.0 * filled / demand, demand - filled);
+                String answer = "%s · %s · W34–W41%n%s W41 ending stock is %,d units."
+                        .formatted(basis, scope, service, ending);
+                if (filled < demand) {
+                    var gaps = rows.stream().filter(b -> b.shortUnits() > 0)
+                            .sorted(Comparator.comparingInt(Balance::week)
+                                    .thenComparing(Comparator.comparingInt(Balance::shortUnits).reversed())
+                                    .thenComparing(Balance::sku).thenComparing(Balance::dc))
+                            .limit(3).map(b -> "W%d · %s · %s · %,d short".formatted(b.week(), b.sku(), b.dc(), b.shortUnits()))
+                            .collect(Collectors.joining("\n"));
+                    answer += "\n\nStart with the earliest shortages:\n" + gaps
+                            + "\nCheck for surplus of the same product at another warehouse. Standard freight arrives the following week. For a W34 gap, check expedited freight or an eligible factory order that can arrive in W34. Simulate each change and check shortages at both warehouses.";
+                } else if (demand > 0) {
+                    answer += " The projection covers every forecast unit in this scope.";
+                }
+                result = new Reply(answer, null, false);
+            } catch (PlanValidationException e) {
+                result = blocked("Current draft.", null, e);
+            }
+            return result.answer();
+        }
 
         @Tool(description="Explain end-of-life (EOL) stock counts, regional impact and planning options using the baseline. Use region 'all' for a general or cross-region question, or the named warehouse.")
         public String explainEndOfLife(String region) {

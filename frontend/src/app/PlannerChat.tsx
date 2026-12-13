@@ -4,11 +4,11 @@ import type { Action } from "./page";
 type Reply = { answer: string; scenario: Action | null; canAdd: boolean };
 type Exchange = Reply & { question: string; version: number };
 type Props = {
-  snapshotId: string; selectedSku: string; actions: Action[]; version: number;
+  snapshotId: string; actions: Action[]; version: number;
   onApply: (action: Action, version: number) => void;
 };
 
-export function PlannerChat({ snapshotId, selectedSku, actions, version, onApply }: Props) {
+export function PlannerChat({ snapshotId, actions, version, onApply }: Props) {
   const [turns, setTurns] = useState<Exchange[]>([]);
   const [question, setQuestion] = useState("");
   const [pending, setPending] = useState("");
@@ -30,7 +30,7 @@ export function PlannerChat({ snapshotId, selectedSku, actions, version, onApply
         .map(({ question, scenario }) => ({ question, scenario }));
       const res = await fetch("/api/assistant", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ snapshotId, question: text, selectedSku, actions, history }),
+        body: JSON.stringify({ snapshotId, question: text, actions, history }),
       });
       if (!res.ok) throw new Error();
       const reply: Reply = await res.json();
@@ -57,12 +57,13 @@ export function PlannerChat({ snapshotId, selectedSku, actions, version, onApply
     {latest?.canAdd && latest.scenario && latest.version === version &&
       <button className="primary" disabled={!!pending} onClick={() => onApply(latest.scenario!, latest.version)}>Add to draft and review results</button>}
     <form onSubmit={e => { e.preventDefault(); void send(question); }}>
-      <label htmlFor="planner-question">Ask the planning assistant{selectedSku && <small> · Selected product {selectedSku}</small>}</label>
+      <label htmlFor="planner-question">Ask the planning assistant</label>
       <div className="chat-compose"><input id="planner-question" required maxLength={1600} value={question} disabled={!!pending}
-        onChange={e => setQuestion(e.target.value)} placeholder="Ask about EOL stock, a transfer or your draft’s cost"/>
+        onChange={e => setQuestion(e.target.value)} placeholder="Ask about all products, a region or a specific SKU"/>
         <button className="primary" disabled={!!pending || !question.trim()}>Send</button></div>
     </form>
     <div className="chat-prompts">
+      {!latest && <button disabled={!!pending} onClick={() => void send("How can we reach 100% forecast fulfillment?")}>How can we reach 100% fulfillment?</button>}
       {!latest && <button disabled={!!pending} onClick={() => void send("How should I deal with end-of-life products across the regions?")}>Explore end-of-life stock</button>}
       {!followUp && <button disabled={!!pending} onClick={() => void send("Can I ship 651 units of AP-RF01 from West to Northeast in W34 using standard freight?")}>Try the W34 fridge transfer</button>}
       {followUp && latest.scenario?.week !== 35 && <button disabled={!!pending} onClick={() => void send("What if I wait until W35?")}>What if I wait until W35?</button>}
