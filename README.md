@@ -4,7 +4,7 @@ An internal planning workbench for a US appliance manufacturer: inspect regional
 
 **Reviewer demo** — [Open the planner](https://d2hw8ks5ny3das.cloudfront.net/) or [inspect the portfolio API](https://d2hw8ks5ny3das.cloudfront.net/api/portfolio). Use the reviewer login supplied separately. The same login protects the page and API.
 
-**Try one plan.** Open AP-RF01, add a 20-unit expedited transfer from West to Northeast in W34, then simulate the eight-week impact. Select **Save server draft** and reopen the resulting URL to see the stored actions. In **Open assistant**, enter row 168 and select **Explain message** to see a cited source excerpt. Operational rules and final approval are still being built.
+**Try one plan in the current build.** In the planning assistant, select **Try the W34 fridge transfer**, then **What if I wait until W35?**. Ask how much the proposal saves. Java checks the full draft and compares its eight-week cost with doing nothing. Select **Add to draft and review results** to inspect the projected balances, then **Save plan** to keep an editable server copy. **Review operations messages** opens the source-message reader. Final approval is still in development.
 
 ## What works
 
@@ -78,10 +78,10 @@ Compose publishes only the frontend, on localhost by default (`FRONTEND_BIND`/`F
 | `PORT` / `SERVER_ADDRESS` | Java listener | `8080` / `127.0.0.1` |
 | `BACKEND_URL` | Next.js server-side API proxy destination | `http://127.0.0.1:8080` |
 | `FRONTEND_BIND` / `FRONTEND_PORT` | Host address and port Compose publishes the frontend on | `127.0.0.1` / `3000` locally; `0.0.0.0` / `80` on EC2 behind CloudFront |
-| `AI_CHAT_MODEL` | Spring AI chat provider activation | `none` locally, `anthropic` for live reviews |
-| `ANTHROPIC_API_KEY` | Server-side credential for live message review | No key |
+| `AI_CHAT_MODEL` | Spring AI chat provider activation | `none` locally, `anthropic` for chat and live reviews |
+| `ANTHROPIC_API_KEY` | Server-side credential for chat and message review | No key |
 
-The backend uses Spring Boot 4 and Spring AI 2.x. Open the assistant and select an imported message row to request a cited summary from `claude-sonnet-5-5` at high effort. The backend checks the quoted text against the source. Message review does not activate operational rules or approve plans.
+The backend uses Spring Boot 4 and Spring AI 2.x. Open **Review operations messages** and select an imported message row to request a cited summary from `claude-sonnet-5-5` at high effort. The backend checks the quoted text against the source. Message review does not activate operational rules or approve plans.
 
 `.env` is read by Docker Compose, not automatically sourced by the shell scripts. For non-Docker execution, set variables in the process environment through your preferred secure mechanism. Never commit credentials or put provider keys in browser-visible variables. The AI module is not operational merely because a key is set.
 
@@ -95,7 +95,7 @@ Java Spring Boot
   ├── simulation: pure deterministic eight-week engine
   ├── planning: baseline cache, scenario comparisons, history queries
   ├── api: validated requests and structured errors
-  └── ai: cited message reviews with Sonnet 5.5; rule extraction and copilot tools planned
+  └── ai: Sonnet 5.5 transfer-preview tool, carrier rule extraction, cited message review
           │
 Relational database (H2 local / PostgreSQL deployment)
 ```

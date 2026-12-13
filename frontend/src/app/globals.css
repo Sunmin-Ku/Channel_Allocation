@@ -203,3 +203,20 @@ main { max-width: 1600px; }
   .product-table .choose-product { width: 100%; min-height: 44px; text-align: center; }
   #portfolio-scroll-hint { display: none; }
 }
+
+.chat-panel { padding: 20px; margin-bottom: 20px; }
+.chat-panel[hidden] { display: none; }
+.chat-panel h2 { margin: 0 0 12px; }
+.chat-transcript { max-height: 320px; overflow: auto; overflow-wrap: anywhere; }
+.chat-transcript p { max-width: 80ch; margin: 8px 0 12px; }
+.chat-transcript strong { display: block; color: var(--primary); font-size: 12px; }
+.chat-question { background: var(--select); padding: 8px 12px; border-radius: 4px; }
+.planner-chat form { margin-top: 12px; }
+.chat-compose, .chat-prompts { display: flex; gap: 8px; margin-top: 6px; }
+.chat-compose input { flex: 1; min-width: 0; }
+.chat-prompts { flex-wrap: wrap; }
+.chat-prompts button { font-size: 13px; }
+.planner-header { position: sticky; top: 0; z-index: 6; background: var(--canvas); padding-block: 8px; }
+.chat-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.chat-heading h2 { margin: 0; }
+#planner-question { scroll-margin-top: 80px; }

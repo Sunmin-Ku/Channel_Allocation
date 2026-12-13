@@ -1,5 +1,18 @@
 # Verification record
 
+## Transfer conversation on localhost
+
+The local walkthrough starts with an empty draft. The planner asks about 651 units of AP-RF01 from West to Northeast by standard freight, changes the ship week, then asks about savings.
+
+| Planner action | Expected result |
+|---|---|
+| Ask about W34 | Java blocks the transfer at the 650-unit limit and cites MSG-168. |
+| Ask “What if I wait until W35?” | The conversation retains the product, route, mode and quantity. Java applies MSG-231. The transfer arrives in W36 and Northeast still has a 180-unit shortage in W35. |
+| Ask about savings | Java compares the full draft with doing nothing. For this single transfer the projected cost falls from $7,608,017 to $7,465,667 across W34–W41. |
+| Add to draft and review results | The shared editor contains one W35 adjustment. The portfolio shows $142,350 in estimated savings. |
+
+The live provider test in `LiveMessageReviewTest` exercises the three questions with Sonnet 5.5 at high effort. Browser regression tests exercise confirmation and an unavailable provider using controlled chat replies and the real Java planning API.
+
 ## Local environment
 
 macOS ARM64; project-local Java 21.0.13.1, Maven 3.9.11, Node.js 22.24.0. Tool archives were downloaded from official sources and checksums verified. Spring Boot 3.5.16 / Spring AI 1.1.8, Next.js 16.5.1 / React 19.3.1. Exact frontend dependency versions are locked in package-lock.json.

@@ -229,3 +229,44 @@ test("purchase orders require explicit choice and explain the chosen action", as
   await expect(po).toHaveValue("");
   await expect(page.locator(".action-help")).toContainText("one week earlier");
 });
+
+test("transfer chat remembers the blocked move and only adds the reviewed alternative once", async ({ page }) => {
+  await page.goto("/");
+  const scenario = { type: "TRANSFER", sku: "AP-RF01", fromDc: "West", toDc: "Northeast", mode: "Standard_LTL", units: 651, week: 35 };
+  let calls = 0;
+  await page.route("**/api/assistant", async route => {
+    const body = route.request().postDataJSON();
+    expect(body.actions).toEqual([]);
+    if (calls++ === 0) {
+      await route.fulfill({ json: { answer: "Blocked by MSG-168", scenario: { ...scenario, week: 34 }, canAdd: false } });
+    } else {
+      expect(body.history.at(-1).answer).toContain("MSG-168");
+      await route.fulfill({ json: { answer: "Carrier check passed (MSG-231). Arrival is W36.", scenario, canAdd: true } });
+    }
+  });
+  await page.getByRole("button", { name: "Try the W34 fridge transfer" }).click();
+  await expect(page.getByRole("log")).toContainText("MSG-168");
+  const apply = page.getByRole("button", { name: "Add to draft and review results" });
+  await expect(apply).toHaveCount(0);
+  await page.getByRole("button", { name: "Hide assistant" }).click();
+  await page.getByRole("button", { name: "Open assistant", exact: true }).first().click();
+  await page.getByRole("button", { name: "What if I wait until W35?" }).click();
+  await expect(page.getByRole("log")).toContainText("MSG-231");
+  await apply.click();
+  await expect(page.getByRole("heading", { name: "4. Review results" })).toBeVisible();
+  await expect(page.locator(".actions li")).toHaveCount(1);
+  await expect(page.locator(".actions")).toContainText("West → Northeast · W35");
+  await expect(apply).toHaveCount(0);
+});
+
+test("assistant outage preserves the question and manual planning", async ({ page }) => {
+  await page.route("**/api/assistant", route => route.fulfill({ status: 503 }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try the W34 fridge transfer" }).click();
+  await expect(page.locator("#planner-assistant").getByRole("alert")).toContainText("Retry");
+  await expect(page.getByLabel("Ask about a transfer")).toHaveValue(/651/);
+  await page.getByRole("button", { name: "Choose AP-RF01", exact: true }).click();
+  await page.getByRole("button", { name: "Add adjustment", exact: true }).click();
+  await page.getByRole("button", { name: "Simulate changes", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "4. Review results" })).toBeVisible();
+});

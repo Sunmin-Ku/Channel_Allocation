@@ -1,6 +1,8 @@
 package com.channelallocation.ingestion;
 
 import com.channelallocation.ai.MessageReviewController;
+import com.channelallocation.ai.PlannerChatController;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,6 +13,28 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(properties = {"spring.ai.model.chat=anthropic", "spring.datasource.url=jdbc:h2:mem:live;MODE=PostgreSQL"})
 class LiveMessageReviewTest {
     @Autowired MessageReviewController reviews;
+
+    @Autowired PlannerChatController chat;
+    @Autowired DataService data;
+
+    @Test void revisesTransferWeekAndExplainsCostUsingTheSameScenario() {
+        var snapshot = data.snapshot().id();
+        String question = "Can I ship 651 units of AP-RF01 from West to Northeast in W34 using standard freight?";
+        var first = chat.chat(new PlannerChatController.Request(snapshot, question, "", List.of(), List.of()));
+        assertThat(first.canAdd()).isFalse();
+        assertThat(first.answer()).contains("MSG-168", "650");
+
+        var turn = new PlannerChatController.Turn(question, first.answer());
+        String followUp = "What if I wait until W35?";
+        var next = chat.chat(new PlannerChatController.Request(snapshot, followUp, "", List.of(turn), List.of()));
+        assertThat(next.canAdd()).isTrue();
+        assertThat(next.answer()).contains("MSG-231", "Arrival is W36", "short 180 units");
+        var finalTurn = new PlannerChatController.Turn(followUp, next.answer());
+        var savings = chat.chat(new PlannerChatController.Request(snapshot, "What would that save over eight weeks?",
+                "", List.of(turn, finalTurn), List.of()));
+        assertThat(savings.scenario()).isEqualTo(next.scenario());
+        assertThat(savings.answer()).contains("$142,350.00 in net savings", "versus $7,608,017.00");
+    }
 
     @Autowired org.springframework.jdbc.core.JdbcTemplate db;
 
