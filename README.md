@@ -44,7 +44,7 @@ From the repository root:
 
 Open [the local workbench](http://127.0.0.1:3000). Backend health: [health endpoint](http://127.0.0.1:8080/actuator/health). The starter snapshot imports at startup. Local H2 files live under `backend/.local/`, ignored by Git. The app currently requires the supplied data directory at startup even if the snapshot was previously persisted.
 
-`dev.sh` uses the existing backend JAR if present: after Java changes, rebuild with `./scripts/verify.sh` and restart. Stop a running local instance before starting another on the same ports.
+`dev.sh` builds Java from the current checkout on each launch. Next.js serves live frontend edits on port 3000 and proxies `/api` requests to Java. Restart the stack after Java changes. If a required port is occupied, the launcher reports it and exits.
 
 To run each service separately:
 
