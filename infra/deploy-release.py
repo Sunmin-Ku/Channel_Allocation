@@ -16,7 +16,7 @@ if not re.fullmatch(r"i-[0-9a-f]+", args.instance) or not re.fullmatch(r"[0-9a-f
 
 root = Path(__file__).resolve().parents[1]
 commands = ["set -eu", "cloud-init status --wait", "install -d -m 700 /opt/channel-allocation"]
-for source, target in [("compose.yml", "compose.yml"), ("infra/start-release.sh", "start-release.sh")]:
+for source, target in [("compose.yml", "compose.yml"), ("infra/start-release.sh", "start-release.sh"), ("infra/reset-reviewer.sh", "reset-reviewer.sh")]:
     content = base64.b64encode((root / source).read_bytes()).decode("ascii")
     commands.append(f"echo '{content}' | base64 -d > /opt/channel-allocation/{target}")
 commands.append(f"bash /opt/channel-allocation/start-release.sh {args.commit}")

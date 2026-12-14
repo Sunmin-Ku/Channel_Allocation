@@ -133,3 +133,15 @@ Java owns all inventory and financial results. The assistant proposes transfers 
 CloudFront authenticates reviewers. Recording approval rechecks the saved draft and active rule version in a database transaction. The ledger records internal planning instructions. Warehouse dispatch and supplier execution are outside the workbench.
 
 The backend image includes the starter directory at `/app/data` and verifies the healthcheck’s `curl` executable during build. Compose caps the backend at 2 GiB, PostgreSQL at 1 GiB and the frontend at 512 MiB. The JVM caps its heap at 70% of container memory. The EC2 release script enables the Anthropic provider and reads its key from SSM Parameter Store.
+
+### Start a fresh reviewer session
+
+Between scheduled reviews, close the previous session. On the reviewer EC2 instance, use AWS Systems Manager Run Command with the `AWS-RunShellScript` document and run:
+
+```bash
+bash /opt/channel-allocation/reset-reviewer.sh --apply channel-allocation /srv/workbench/review-backups
+```
+
+The command checks the packaged snapshot and all 240 original messages. A clean database returns immediately. For a used session it stops the backend, archives PostgreSQL on the encrypted data volume, clears reviewer drafts, approvals and message revisions in one transaction, and restarts the same backend. Check the SSM exit status and the printed archive path. Open the base reviewer URL in a fresh private window to avoid restoring browser-local actions or an old draft URL.
+
+Each dirty reset retains a pre-session archive accessible to the operator. To inspect one, restore it into a separate empty PostgreSQL database using `pg_restore --exit-on-error`. These archives share the reviewer's data volume. Independent volume backup and recovery is tracked in the build plan.
