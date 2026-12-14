@@ -20,12 +20,14 @@ public class PlanningService {
     private final SimulationEngine engine=new SimulationEngine();
     private final String backendVersion;
     private final RuleRepository rules;
+    public final PlanningTerms terms;
     private record Context(OperationalPolicy policy,Result baseline) {}
     private volatile Context cached;
 
     public PlanningService(DataService data, RuleRepository rules) throws IOException {
         this.data=data;
         this.rules=rules;
+        terms = new PlanningTerms(data.snapshot());
         var build = new Properties();
         try (var input = new ClassPathResource("META-INF/workbench-version.properties").getInputStream()) {
             build.load(input);
@@ -280,19 +282,19 @@ public class PlanningService {
     }
 
     public String compareSellOut(String retailer, String targetWeek) {
-        var query = retailer.strip().toLowerCase(Locale.ROOT);
-        var accounts = data.snapshot().dcs().values().stream().map(Dc::retailer)
-                .filter(name -> !query.isEmpty() && name.toLowerCase(Locale.ROOT).contains(query)).distinct().toList();
-        if (accounts.size() != 1) return "Please name one retailer for the sell-out comparison.";
+        String dc = terms.warehouse("", retailer);
+        if (!data.snapshot().dcs().containsKey(dc)) return "Please name one retailer or warehouse for the sell-out comparison.";
+        String account = data.snapshot().dcs().get(dc).retailer();
         var weeks = new TreeMap<String, Map<String, Integer>>();
         for (var row : data.snapshot().history()) {
-            if (!accounts.getFirst().equals(row.get("retailer"))) continue;
+            if (!account.equals(row.get("retailer"))) continue;
             var week = weeks.computeIfAbsent(row.get("week"), k -> new HashMap<>());
             if (!"MISSING_FEED".equals(row.get("edi_feed_status")))
                 week.put(row.get("sku"), Integer.parseInt(row.get("sell_out_units")));
         }
         String requested = targetWeek.strip().toUpperCase(Locale.ROOT);
-        var latest = weeks.descendingKeySet().stream().filter(w -> w.equals(requested) || w.endsWith("-" + requested)).findFirst();
+        var latest = weeks.descendingKeySet().stream().filter(w -> requested.equals("LATEST")
+                || w.equals(requested) || w.endsWith("-" + requested)).findFirst();
         if (latest.isEmpty() || weeks.lowerKey(latest.get()) == null) return "Choose a reported week with a preceding history week.";
         var current = weeks.get(latest.get());
         String previousWeek = weeks.lowerKey(latest.get());
@@ -304,8 +306,70 @@ public class PlanningService {
         long after = matched.stream().mapToLong(current::get).sum();
         int missing = data.snapshot().skus().size() - current.size();
         return "%s · retailer sell-out history. For the same %d products reporting in both weeks, sales went from %,d units in %s to %,d in %s (%+,d units). %d products had missing reports in %s.%s"
-                .formatted(accounts.getFirst(), matched.size(), before, previousWeek, after, latest.get(), after-before,
+                .formatted(account, matched.size(), before, previousWeek, after, latest.get(), after-before,
                         missing, latest.get(), missing > 0 ? " The full retailer total for that week is unknown." : "");
+    }
+
+    public String shortage(String snapshotId, List<Action> actions, String sku, String dc, String question, String period) {
+        var requested = PlanningTerms.weeks(question);
+        var events = terms.events(question);
+        if (requested.isEmpty() && events.isEmpty()) {
+            requested.addAll(PlanningTerms.weeks(period));
+            events = terms.events(period);
+        }
+        if (!events.isEmpty()) {
+            var eventWeeks = new TreeSet<Integer>();
+            for (var promo : data.snapshot().promos()) {
+                if (events.contains(promo.get("event_name")) && (sku.equals("all") || sku.equals(promo.get("sku")))
+                        && (dc.equals("all") || dc.equals(promo.get("dc"))))
+                    eventWeeks.add(Integer.parseInt(promo.get("week").substring(1)));
+            }
+            if (requested.isEmpty()) requested.addAll(eventWeeks); else requested.retainAll(eventWeeks);
+            if (requested.isEmpty()) return "No matching promotion week for that product and warehouse.";
+        }
+        if (requested.stream().anyMatch(w -> w < 34 || w > 41)) return "Choose a forecast week between W34 and W41.";
+        if (requested.isEmpty()) {
+            if (!period.equalsIgnoreCase("all")) return "Please specify a forecast week or an event in the promotion calendar.";
+            for (int w = 34; w <= 41; w++) requested.add(w);
+        }
+        var sim = simulate(snapshotId, 0, actions);
+        var rows = sim.balances().stream().filter(r -> (sku.equals("all") || r.sku().equals(sku))
+                && (dc.equals("all") || r.dc().equals(dc))).toList();
+        if (rows.isEmpty()) return "Please specify a matching product and warehouse.";
+        String scope = (sku.equals("all") ? "All products" : sku) + " · " + (dc.equals("all") ? "all warehouses" : dc);
+        var lines = new ArrayList<String>();
+        for (int week : requested) {
+            var weekly = rows.stream().filter(r -> r.week() == week).toList();
+            lines.add("W%d · %s · %,d forecast demand, %,d units short.".formatted(week, scope,
+                    weekly.stream().mapToLong(Balance::demand).sum(), weekly.stream().mapToLong(Balance::shortUnits).sum()));
+        }
+        lines.add("%s · W34–W41 total: %,d units short.".formatted(actions.isEmpty() ? "Baseline" : "Current draft",
+                rows.stream().mapToLong(Balance::shortUnits).sum()));
+        return String.join("\n", lines);
+    }
+
+    public String shippingPolicy(String question, String period) {
+        var policy = rules.current();
+        if (!status(policy).equals("VERIFIED")) return "Resolve pending or conflicting operational rules before relying on a shipping limit.";
+        var weeks = PlanningTerms.weeks(question);
+        if (weeks.isEmpty()) weeks.addAll(PlanningTerms.weeks(period));
+        if (weeks.stream().anyMatch(w -> w < 34 || w > 41)) return "Choose a shipment week between W34 and W41.";
+        if (weeks.isEmpty()) for (int w = 34; w <= 41; w++) weeks.add(w);
+        var lines = new LinkedHashMap<String,List<String>>();
+        for (int week : weeks) {
+            policy.expediteThreshold(week).ifPresent(e -> lines.computeIfAbsent(
+                    "Executive sign-off is required when weekly network Expedited_Team freight exceeds $%,.2f (%s)."
+                            .formatted(e.rule().value(), e.source()), k -> new ArrayList<>()).add("W" + week));
+            data.snapshot().rates().keySet().stream().sorted(Comparator.comparing(Lane::fromDc)
+                    .thenComparing(Lane::toDc).thenComparing(Lane::mode)).forEach(lane ->
+                    policy.laneRule(lane, week).ifPresent(e -> lines.computeIfAbsent(
+                            "%s → %s %s: %s (%s).".formatted(lane.fromDc(), lane.toDc(), lane.mode(),
+                                    e.rule().value() == null ? "uncapped" : e.rule().value().toPlainString() + " combined units", e.source()),
+                            k -> new ArrayList<>()).add("W" + week)));
+        }
+        if (lines.isEmpty()) return "No verified freight threshold or carrier cap matched the requested weeks.";
+        return lines.entrySet().stream().map(e -> String.join(", ", e.getValue()) + " · " + e.getKey())
+                .collect(java.util.stream.Collectors.joining("\n"));
     }
 
     public String approvalNote(String snapshotId, List<Action> actions) {

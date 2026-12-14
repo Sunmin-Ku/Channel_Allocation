@@ -93,6 +93,9 @@ public final class OperationalPolicy {
     public Optional<Evidence> laneRule(Lane lane, int week) {
         return Optional.ofNullable(caps.get(new LaneWeek(lane, week)));
     }
+    public Optional<Evidence> expediteThreshold(int week) {
+        return Optional.ofNullable(finance.get(week));
+    }
     public Set<String> conflicts(){return Set.copyOf(conflicts);}
     public BigDecimal overflow(String dc,int week,BigDecimal base){
         var rate=billing.get(new DcWeek(dc,week));

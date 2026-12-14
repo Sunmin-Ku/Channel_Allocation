@@ -309,6 +309,8 @@ test("a product open in the workbench does not scope a portfolio question", asyn
   await page.getByRole("button", { name: "Choose AP-RF01", exact: true }).click();
   await page.getByRole("button", { name: "How can we reach 100% fulfillment?" }).click();
   await expect(page.getByRole("log")).toContainText("All products · all warehouses");
+  for (const name of ["Compare Coastal’s W31 sales", "How can we reach 100% fulfillment?", "Explore end-of-life stock"])
+    await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
 });
 
 test("financial overview precedes product selection and weekly charges follow the simulation", async ({ page }) => {
@@ -321,6 +323,10 @@ test("financial overview precedes product selection and weekly charges follow th
   await expect(page.getByRole("table", { name: "Baseline weekly costs" }).getByRole("row")).toHaveCount(9);
   await page.getByRole("button", { name: "Add adjustment", exact: true }).click();
   await page.getByRole("button", { name: "Simulate changes", exact: true }).click();
+  for (const label of ["Stockout DC-weeks", "Overflow DC-weeks"]) {
+    await expect(overview.getByText(label, {exact:true})).toBeVisible();
+    await expect(page.locator("#results").getByText(label, {exact:true})).toBeVisible();
+  }
   await page.getByText("Planned weekly costs", { exact: true }).click();
   await expect(page.getByRole("table", { name: "Planned weekly costs" }).getByRole("row")).toHaveCount(9);
   await expect(overview.getByRole("row", { name: /Net allocation savings/ })).not.toHaveText(/—\s*—/);

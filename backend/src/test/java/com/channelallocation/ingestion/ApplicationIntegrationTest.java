@@ -130,6 +130,12 @@ class ApplicationIntegrationTest {
         var baseline = planning.simulate(snapshot, 0, List.of());
         var alternatives = planning.compareTransfers(List.of(), baseline, baseline.balances());
         var old = alternatives.candidates().stream().filter(c -> c.name().equals("Freight-first")).findFirst().orElseThrow();
+        var batched = alternatives.candidates().stream().filter(c -> c.name().equals("Earlier standard replenishment")).findFirst().orElseThrow();
+        assertThat(old.transferCount()).isEqualTo(71);
+        assertThat(batched.transferCount()).isEqualTo(26);
+        assertThat(batched.plan().result().planned().costs().freight()).isEqualByComparingTo("52440");
+        assertThat(batched.plan().result().planned().costs().freight()).isEqualByComparingTo(old.plan().result().planned().costs().freight());
+        assertThat(batched.plan().result().planned().totalCost()).isEqualByComparingTo(old.plan().result().planned().totalCost());
         var draft = new java.util.ArrayList<Action>();
         var po = new Action(ActionType.DEFER, null, null, null, null, null, 1, "PO-2026-14022");
         draft.add(po);
@@ -183,6 +189,24 @@ class ApplicationIntegrationTest {
         assertThat(planning.approvalNote(data.snapshot().id(), List.of(action)))
                 .contains("Lost margin", "OTIF penalties", "$36,900.00", "MSG-168", "MSG-182", "combined cap 650");
         assertThat(planning.approvalNote(data.snapshot().id(), List.of())).contains("Add an adjustment");
+    }
+
+    @Test void chatAliasesHistoryPeriodsAndActiveFreightPoliciesComeFromTheSnapshot() {
+        var terms = planning.terms;
+        assertThat(terms.product("French-Door Fridge Pre-01 shortfall at Newark week 35", "all")).isEqualTo("AP-RF01");
+        assertThat(terms.product("rf01 NE w35 short units?", "all")).isEqualTo("AP-RF01");
+        for (String alias : List.of("Apex", "Newark", "NE"))
+            assertThat(terms.warehouse(alias, "all")).isEqualTo("Northeast");
+        assertThat(planning.compareSellOut("the Southeast retailer", "LATEST"))
+                .contains("Coastal Appliance", "same 120 products", "7,783 units in 2026-W32", "7,781 in 2026-W33", "-2 units");
+        var weekly = planning.shortage(data.snapshot().id(), List.of(), "AP-RF01", "Northeast", "week 35", "all");
+        assertThat(weekly).startsWith("W35 · AP-RF01 · Northeast · 260 forecast demand, 180 units short")
+                .contains("400 units short");
+        var event = planning.shortage(data.snapshot().id(), List.of(), "AP-RF01", "Northeast", "Labor Day circular", "W35");
+        assertThat(event).contains("W35 · AP-RF01", "W36 · AP-RF01").doesNotContain("W39 ·");
+        assertThat(planning.shippingPolicy("What is the expedited sign-off threshold?", "all"))
+                .contains("$18,000.00 (MSG-182)", "650 combined units (MSG-168)", "350 combined units (MSG-042)");
+        assertThat(planning.shippingPolicy("W35?", "all")).doesNotContain("650 combined units (MSG-168)");
     }
 
     @Test void staleSnapshotAndInvalidActionsAreSafeClientErrors() throws Exception {

@@ -16,6 +16,8 @@ An internal planning workbench for a US appliance manufacturer: inspect regional
 
 **Executive walkthrough.** Open the planner and read the baseline financial overview. Choose **Compare Coastal’s W31 sales**. Java compares the same 80 reporting products across both weeks and explains the missing coverage. Then choose AP-RF01, add 450 units from West to Northeast via expedited freight in W34, and simulate. Compare the planned and baseline figures and expand **Planned weekly costs** for the selected warehouse. Choose **Draft approval note** in chat to see simulated lost margin, OTIF penalties, freight, savings and the applicable carrier and finance citations. The planner can copy and edit the note in **Record approval** after saving the reviewed draft.
 
+**Try everyday planning questions.** Ask “Compare the last two weeks of Coastal POS data,” “French-Door Fridge Pre-01 shortfall at Newark week 35,” or “When do I need executive sign-off for expedited shipping?” The answers use imported weeks, product and warehouse names, and effective rules with source IDs. To repeat the wording checks against a running local planner with live chat and starter rules, run `node scripts/check-chat-wording.mjs`.
+
 **Test an unseen message.** Start with an empty draft. The review environment shares one rule set. Use a local instance for experiments you want to keep private.
 
 1. Click **Choose** on the AP-RF01 row in the product table. Under **Add adjustments**, select **Move stock between warehouses**, **West** to **Northeast**, ship week **W35**, **Standard**, and quantity **651**. Click **Add adjustment**, then **Simulate changes**. With the starter rules, the plan reaches **Review results**. Keep this single adjustment in the draft for steps 2–4.

@@ -4,6 +4,7 @@ import com.anthropic.models.messages.OutputConfig;
 import com.channelallocation.domain.Model.*;
 import com.channelallocation.ingestion.DataService;
 import com.channelallocation.planning.PlanningService;
+import com.channelallocation.planning.PlanningTerms;
 import com.channelallocation.simulation.PlanValidationException;
 import com.channelallocation.simulation.SimulationEngine.Balance;
 import jakarta.validation.Valid;
@@ -60,13 +61,18 @@ public class PlannerChatController {
             var tools = ToolCallbacks.from(previews);
             var options = AnthropicChatOptions.builder().model("claude-sonnet-5-5").thinkingAdaptive()
                     .effort(OutputConfig.Effort.HIGH).maxTokens(2048).maxRetries(0).timeout(Duration.ofSeconds(45))
-                    .toolCallbacks(tools).build();
+                    .disableParallelToolUse(true).toolCallbacks(tools).build();
             var system = new SystemMessage("""
                     You help a planner across the entire W34–W41 portfolio. A product open in the UI never sets chat scope.
-                    For retailer sales or sell-out history use compareRetailerWeeks. Pass an unqualified week as Wnn.
+                    For historical sales, POS and retailer sell-out use compareRetailerWeeks. For latest/last two weeks
+                    pass LATEST. For explicit comparisons use the later reported week. Do not invent a week.
+                    Retailers, DC cities, product names and SKU suffixes are valid selectors; pass the user's wording.
+                    For a factual shortage or stockout question about a particular week or promotion, use inspectShortage.
+                    Include its week or event name. For a shipping policy, cap, spending limit or sign-off threshold
+                    question use reviewShippingPolicy, even if no shipment or draft exists.
                     For a leadership summary, approval note or sign-off draft use draftApprovalNote.
-                    For comparing alternative fulfillment plans, optimizing full eight-week cost or finding the cheaper way to meet service, call reviewFulfillment.
-                    For forecast fulfillment, fill rate, shortages, stock levels, or how to meet demand, call reviewFulfillment.
+                    For a full-service plan AND its cost, use reviewFulfillment alone: it returns both. Use it to compare alternative plans.
+                    For a plan to improve forecast fulfillment, eliminate shortages or meet demand, call reviewFulfillment.
                     Use "all" for sku and region unless the user names a scope or clearly refers to one in a follow-up.
                     A new portfolio-wide question resets any earlier product or transfer scope.
                     For questions about EOL (end-of-life) products, regional counts, risks and how to manage them,
@@ -112,7 +118,27 @@ public class PlannerChatController {
 
         @Tool(description="Compare a retailer's weekly consumer sell-out against the preceding week with matched reporting coverage. Use retailer name and week Wnn or YYYY-Wnn.")
         public String compareRetailerWeeks(String retailer, String targetWeek) {
-            result = new Reply(planning.compareSellOut(retailer, targetWeek), null, false);
+            String account = planning.terms.warehouse(request.question(), retailer);
+            String week = PlanningTerms.asksForLatest(request.question()) ? "LATEST" : targetWeek;
+            result = new Reply(planning.compareSellOut(account, week), null, false);
+            return result.answer();
+        }
+
+        @Tool(description="Read inventory shortages and demand for the requested product, warehouse and week or named promotion. Accept literal names, abbreviations or all. Use all for an unspecified period.")
+        public String inspectShortage(String sku, String region, String period) {
+            try {
+                result = new Reply(planning.shortage(request.snapshotId(), request.actions(),
+                        planning.terms.product(request.question(), sku), planning.terms.warehouse(request.question(), region),
+                        request.question(), period), null, false);
+            } catch (PlanValidationException e) {
+                result = blocked("Current draft.", null, e);
+            }
+            return result.answer();
+        }
+
+        @Tool(description="Read the effective weekly network expedited freight sign-off threshold and carrier lane caps with source IDs. Pass the requested shipment week or all.")
+        public String reviewShippingPolicy(String period) {
+            result = new Reply(planning.shippingPolicy(request.question(), period), null, false);
             return result.answer();
         }
 
@@ -128,11 +154,13 @@ public class PlannerChatController {
 
         @Tool(description="Review forecast fulfillment, demand, stock and shortages across W34–W41 and identify where to act to reach 100%. Use all for each unspecified SKU or warehouse. Read-only.")
         public String reviewFulfillment(String sku, String region) {
+            String product = planning.terms.product(request.question(), sku);
+            String warehouse = planning.terms.warehouse(request.question(), region);
             try {
                 var simulation = planning.simulate(request.snapshotId(), 0, request.actions());
                 var rows = simulation.balances().stream()
-                        .filter(b -> "all".equalsIgnoreCase(sku) || b.sku().equalsIgnoreCase(sku))
-                        .filter(b -> "all".equalsIgnoreCase(region) || b.dc().equalsIgnoreCase(region)).toList();
+                        .filter(b -> "all".equalsIgnoreCase(product) || b.sku().equalsIgnoreCase(product))
+                        .filter(b -> "all".equalsIgnoreCase(warehouse) || b.dc().equalsIgnoreCase(warehouse)).toList();
                 if (rows.isEmpty()) {
                     result = new Reply("I couldn’t match that product and warehouse. Use a product ID or warehouse name, or ask about all products.", null, false);
                     return result.answer();
@@ -140,8 +168,8 @@ public class PlannerChatController {
                 long demand = rows.stream().mapToLong(Balance::demand).sum();
                 long filled = rows.stream().mapToLong(Balance::fulfilled).sum();
                 long ending = rows.stream().filter(b -> b.week() == 41).mapToLong(Balance::ending).sum();
-                String scope = ("all".equalsIgnoreCase(sku) ? "All products" : rows.getFirst().sku()) + " · "
-                        + ("all".equalsIgnoreCase(region) ? "all warehouses" : rows.getFirst().dc());
+                String scope = ("all".equalsIgnoreCase(product) ? "All products" : rows.getFirst().sku()) + " · "
+                        + ("all".equalsIgnoreCase(warehouse) ? "all warehouses" : rows.getFirst().dc());
                 String basis = request.actions().isEmpty() ? "Baseline" : "Current draft";
                 String service = demand == 0 ? "No demand is forecast."
                         : "%,d of %,d forecast units fulfilled (%.2f%%). %,d units short of full service."
@@ -159,8 +187,8 @@ public class PlannerChatController {
                     var next = proposal.result();
                     var projected = next.planned();
                     var after = next.balances().stream()
-                            .filter(b -> "all".equalsIgnoreCase(sku) || b.sku().equalsIgnoreCase(sku))
-                            .filter(b -> "all".equalsIgnoreCase(region) || b.dc().equalsIgnoreCase(region)).toList();
+                            .filter(b -> "all".equalsIgnoreCase(product) || b.sku().equalsIgnoreCase(product))
+                            .filter(b -> "all".equalsIgnoreCase(warehouse) || b.dc().equalsIgnoreCase(warehouse)).toList();
                     long shortfall = after.stream().mapToLong(Balance::shortUnits).sum();
                     answer += "\n\nFeasible plans tested against this draft and rules v" + simulation.ruleVersion() + ":";
                     for (var candidate : choice.candidates()) {

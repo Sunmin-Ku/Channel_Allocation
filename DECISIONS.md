@@ -34,6 +34,8 @@ Java imports all 76,267 source rows: 120 SKUs, 5 DCs, 4,800 weekly balances, 7,7
 | **Shared timestamps.** Six timestamps are shared | Each pair is one rule and one chatter message, so no two rules tie on time |
 | **Port and vessel locks.** On Water and Port Dwell POs are immutable; EOL SKUs cannot be pulled forward | Enforced as hard constraints. A later lock message that names the one it replaces swaps the lock set for the overlapping weeks only |
 
+**Conflicting promotion evidence.** The calendar identifies placements by product, retailer, warehouse and week. MSG-029 names three Apex heroes for Labor Day. It does not explicitly cancel RF03 or the later wave. MSG-057 calls Coastal AP-CK01 a hero, while its calendar placement is Feature Tile. Apply the calendar to both retailers and retain the messages as evidence. Coastal DW02 remains a hero. A zero-grace notice removes discretion to waive an applicable penalty. It does not create a second per-product fee. A change to placement or SLA measurement needs an explicit policy decision and a revised source snapshot.
+
 **Assumption: the SLA is measured per DC and week.** The brief's regional weekly SLA is read as aggregate fulfilled ÷ demand across SKUs. If that rate is below the DC's threshold, every short unit in that DC-week is fined, with the 1.5× promotion multiplier in W35, W36, W39 and W40. The UI help states this; no second per-SKU threshold is applied. Java reads the distinct promotion weeks from the imported calendar. The portfolio and inventory tables use the same weeks.
 
 ## 3. Deterministic guardrails vs. AI extraction and reasoning
