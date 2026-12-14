@@ -1,5 +1,17 @@
 # Verification record
 
+## Reviewer reset, message evaluation and chat deadline · December 13
+
+Release `a07bd06` passed [the CI release checks](https://github.com/Sunmin-Ku/Channel_Allocation/actions/runs/49184481365), including the disposable database reset and restore, 19 browser scenarios and the delayed upstream test. After deployment, SSM archived the live database on the encrypted data volume and reported a healthy backend with 240 starter messages, zero drafts and zero approvals. CloudFront and localhost reported build `095886f95c`. CloudFront returned starter revision 1, VERIFIED status and the $7,608,017 baseline. The post-reset fulfillment question reached 100% with 38 transfers in 9.68 seconds.
+
+| Check | Observed outcome |
+|---|---|
+| Separate PostgreSQL 16 database | Saved a draft, approved it and published a message at revision 2. The SSM reset script archived the database, restored starter revision 1 with 240 source messages, cleared drafts and approvals, and returned the $7,608,017 baseline. A second run exited cleanly. Restoring the archive into another empty database recovered the revision, draft and signed approval. |
+| Five synthetic operations messages, live Sonnet 5.5 | The first run discarded a tentative capacity warning. With extraction prompt v2, two consecutive runs passed all five cases. The model returned an advisory for vague capacity, a conflict for the attempted fee change, and only nonbinding results for the model-directed instruction and garbled text. The Spanish W35 cap was enforced at 600. In every case Java still enforced MSG-168 in W34 and charged $110 for a two-unit PO pull. |
+| Starter bundle | Re-extracted all 44 distinct texts. All binding fields across the eleven carrier, PO, spend and overflow directives matched the previous bundle. |
+| Production frontend, controlled upstream | A 55-second response reached the browser in 55.12 seconds. A response held for 75 seconds produced HTTP 500 at 60.11 seconds via the Next.js proxy. The browser retained the question and the original transfer, and retry succeeded with the same draft. |
+| Reviewer CloudFront endpoint, ordinary traffic before release | Three complete fulfillment turns took 9.26, 4.62 and 4.56 seconds. Each returned 38 transfers and 100% fulfillment. The controlled delay was exercised separately from the shared reviewer site. |
+
 ## Changed starter messages and zero-grace promotion alerts · December 13
 
 Release [`ee448ee`](https://github.com/Sunmin-Ku/Channel_Allocation/commit/ee448eef68eb27f64a09b8a30b4aec2b767dd5d8) passed the Java, frontend, PostgreSQL browser and ECR jobs in [GitHub Actions](https://github.com/Sunmin-Ku/Channel_Allocation/actions/runs/49181466007). SSM reported a successful rollout. Localhost and authenticated CloudFront both returned backend `fc22c1a0ac`, 24 baseline promotion shortfalls and a baseline cost of $7,608,017. The 180 → 30 → cleared browser walkthrough also passed through CloudFront using an unsaved draft.

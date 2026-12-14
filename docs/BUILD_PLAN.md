@@ -2,13 +2,13 @@
 
 This is the single plan for the remaining work; the open items are in the table below. **Why** each choice was made lives in [DECISIONS.md](../DECISIONS.md); **what has been proven** lives in [VERIFICATION.md](VERIFICATION.md). When the three disagree, update the other two to match this file and DECISIONS.md.
 
-**Current reviewer release (December 13).** Commit `ee448ee` is live on CloudFront. Its backend build `fc22c1a0ac` matches localhost. The [verification record](VERIFICATION.md#changed-starter-messages-and-zero-grace-promotion-alerts--december-13) covers automatic changed-file extraction and the W35 promotion walkthrough.
+**Current reviewer release (December 13).** Commit `a07bd06` is live on CloudFront. Its backend build `095886f95c` matches localhost. The [verification record](VERIFICATION.md#reviewer-reset-message-evaluation-and-chat-deadline--december-13) covers the reviewer reset, five live extraction cases and the chat deadline.
 
 | Done and verified | Open before submission |
 |---|---|
 | Portfolio, eight-week simulation, capacity checks and zero-grace alerts that open the affected inventory week | |
 | Typed rules, background recovery of changed starter files, cited revisions and conflicts | |
-| Reviewer "Add ops message" panel with live extraction | **C.** Daily EBS snapshot policy, restore script through SSM, one tested restore |
+| Reviewer message panel, five live extraction cases, session reset and PostgreSQL archive restore | **C.** Daily EBS snapshot policy, restore script through SSM, one tested restore |
 | Versioned server drafts, approval ledger, expedited sign-off | Tag the verified release commit |
 | Assistant on Sonnet 5.5 calling Java tools | |
 | CI (Java, PostgreSQL, Playwright, ECR via OIDC), EC2, CloudFront login, origin lock | |

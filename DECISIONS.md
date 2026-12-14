@@ -4,7 +4,7 @@ The workbench helps a channel planner choose inventory transfers and factory PO 
 
 This file follows the brief's four topics. Full tables (weekly accounting steps, rule types, approval checks, AWS settings, backup) are in [design details](docs/DESIGN_DETAILS.md). Test evidence is in [verification](docs/VERIFICATION.md). Remaining work is in [the build plan](docs/BUILD_PLAN.md).
 
-**Status at submission.** CloudFront and localhost run backend build `fc22c1a0ac` from release `ee448ee`. This release adds changed-file rule recovery and zero-grace promotion alerts (§1–3). The daily snapshot policy and tested restore remain open (§4).
+**Status at submission.** CloudFront and localhost run backend build `095886f95c` from release `a07bd06`. The reviewer reset archives each used session before loading the starter rules. Its PostgreSQL archive restore passed. The daily EBS snapshot policy and volume restore remain open (§4).
 
 ## 1. First-screen hierarchy and portfolio ergonomics
 
