@@ -144,7 +144,7 @@ bash /opt/channel-allocation/reset-reviewer.sh --apply channel-allocation /srv/w
 
 The command checks the packaged snapshot and all 240 original messages. A clean database with the current starter extraction version returns immediately. For a used session it stops the backend, archives PostgreSQL on the encrypted data volume, clears reviewer drafts, approvals and message revisions in one transaction, and restarts the same backend to reload the packaged starter rules. Check the SSM exit status and the printed archive path. Open the base reviewer URL in a fresh private window to avoid restoring browser-local actions or an old draft URL.
 
-Each dirty reset retains a pre-session archive accessible to the operator. To inspect one, restore it into a separate empty PostgreSQL database using `pg_restore --exit-on-error`. These archives share the reviewer's data volume. Independent volume backup and recovery is tracked in the build plan.
+Each dirty reset retains a pre-session archive accessible to the operator. To inspect one, restore it into a separate empty PostgreSQL database using `pg_restore --exit-on-error`. These archives share the reviewer's data volume. Independent EBS snapshots and volume recovery are deferred beyond this submission. Loss of the data volume would also lose the on-volume archives.
 
 
 ### Repeat the operations-message evaluation

@@ -4,7 +4,7 @@ The workbench helps a channel planner choose inventory transfers and factory PO 
 
 This file follows the brief's four topics. Full tables (weekly accounting steps, rule types, approval checks, AWS settings, backup) are in [design details](docs/DESIGN_DETAILS.md). Test evidence is in [verification](docs/VERIFICATION.md). Remaining work is in [the build plan](docs/BUILD_PLAN.md).
 
-**Status at submission.** CloudFront and localhost run backend build `095886f95c` from release `a07bd06`. The reviewer reset archives each used session before loading the starter rules. Its PostgreSQL archive restore passed. The daily EBS snapshot policy and volume restore remain open (§4).
+**Status at submission.** CloudFront and localhost run backend build `095886f95c` from release `a07bd06`. The reviewer reset archives each used session before loading the starter rules. Its PostgreSQL archive restore passed. Independent EBS backups and volume recovery are deferred beyond submission (§4).
 
 ## 1. First-screen hierarchy and portfolio ergonomics
 
@@ -109,4 +109,4 @@ Repeated runs of this set measure consistency, since temperature cannot be set.
 - CloudFront → EC2 is plain HTTP inside the locked origin; production would add a domain and HTTPS origin.
 - Single host, no high availability. EC2's built-in automatic recovery keeps the same disk on new hardware.
 - RDS, or a single-instance Auto Scaling group that restores on boot, is the path if the app outgrows one host.
-- Planned, not yet built: a daily snapshot policy with 7-day retention, a restore script run through SSM, and one tested restore, because an untested backup is not a backup. Restores stay manual: a script cannot judge which snapshot predates the problem. Starter data reloads from files; only approved plans and extracted rules live solely in the database.
+- Recovery scope for the take-home covers resetting and recovering reviewer sessions. Both the database and its reset archives live on the same encrypted EBS volume. Loss of that volume would lose saved drafts, approvals, and reviewer-added rules. The packaged starter data can be reimported. Independent EBS snapshots and a rehearsed volume restore are deferred beyond submission.

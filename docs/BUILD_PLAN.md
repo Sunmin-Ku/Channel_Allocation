@@ -8,10 +8,12 @@ This is the single plan for the remaining work; the open items are in the table 
 |---|---|
 | Portfolio, eight-week simulation, capacity checks and zero-grace alerts that open the affected inventory week | |
 | Typed rules, background recovery of changed starter files, cited revisions and conflicts | |
-| Reviewer message panel, five live extraction cases, session reset and PostgreSQL archive restore | **C.** Daily EBS snapshot policy, restore script through SSM, one tested restore |
+| Reviewer message panel, five live extraction cases, session reset and PostgreSQL archive restore | |
 | Versioned server drafts, approval ledger, expedited sign-off | Tag the verified release commit |
 | Assistant on Sonnet 5.5 calling Java tools | |
 | CI (Java, PostgreSQL, Playwright, ECR via OIDC), EC2, CloudFront login, origin lock | |
+
+**Accepted limitation (C).** The database and reviewer reset archives share one EBS volume. Independent backups and volume recovery are deferred beyond submission.
 
 A and B passed the changed-file and browser checks. The steps, discrepancy register and diagrams below are the original build direction from December 12, kept as history.
 

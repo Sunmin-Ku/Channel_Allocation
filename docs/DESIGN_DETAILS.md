@@ -108,9 +108,9 @@ A message that would contradict layer 1, or change a snapshot field outside its 
 |---|---|
 | Host failure | EC2 automatic recovery keeps the same volumes |
 | Lost instance | The data volume survives; attach it to a replacement |
-| Daily snapshots (Data Lifecycle Manager, 7-day retention) | Planned, not built |
-| Restore script through SSM (stop Compose, swap in a volume from the chosen snapshot, start, check health) | Planned, not built. A person chooses the snapshot |
-| EBS volume restore rehearsal | Planned |
+| Daily snapshots (Data Lifecycle Manager, 7-day retention) | Deferred beyond submission |
+| Restore script through SSM (stop Compose, swap in a volume from the chosen snapshot, start, check health) | Deferred beyond submission |
+| EBS volume restore rehearsal | Deferred beyond submission |
 | Reviewer session reset | Operator command through SSM archives PostgreSQL, clears reviewer state, and reloads starter rules. CI restores the archive into a separate database and checks the original approval. The archive shares the EBS volume. |
 | Optional nightly `pg_dump` to S3 | Deferred |
 
