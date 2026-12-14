@@ -1,5 +1,20 @@
 # Verification record
 
+## Reviewer wording and freight comparisons · December 13
+
+Release `92669dc` passed the [Java, frontend, PostgreSQL browser and image publishing checks](https://github.com/Sunmin-Ku/Channel_Allocation/actions/runs/49192270979). All 21 live questions passed on both localhost and authenticated CloudFront with backend build `361eb268ed`. A Chrome session on CloudFront also confirmed the stockout label, Coastal’s W31 answer and the persistent fulfillment suggestion.
+
+Run `node scripts/check-chat-wording.mjs` against a running planner with starter rules and live chat. The script uses an empty draft and exercises 21 questions through the frontend API. It also reconciles the product totals with the portfolio, checks the 24 promotion alerts and simulates the 450-unit expedited transfer.
+
+| Reviewer question or check | Verified result |
+|---|---|
+| “Last two weeks” after a discussion of Coastal W31 | W32 → W33, 7,783 → 7,781 units across the same 120 products. Asking specifically about W31 still compares the 80 products that reported in both weeks. |
+| “French-Door Fridge Pre-01 shortfall at Newark week 35” | The first line reports Northeast AP-RF01, 260 forecast units and 180 short. In a separate draft with 150 units arriving, the same question reports 30 short. |
+| “Southeast retailer” and “Apex … during the Labor Day circular” | The first resolves to Coastal Appliance. The second resolves to Northeast and reports both W35 and W36 for AP-RF01. |
+| Expedited freight sign-off | The answer identifies the $18,000 weekly network threshold (MSG-182) and gives the sources for the two W34 standard lane caps. The 450-unit simulation still triggers sign-off on $36,900 freight and saves $255,060. |
+| Full-service alternatives | Java independently simulates the 71- and 26-transfer alternatives. Each incurs $52,440 freight and $6,522,107 total cost. Freight is charged per unit on each lane and mode. The optimizer's 38 transfers cost $6,457,117 and fulfill the same demand. |
+| Browser controls | The overview and simulation results use “Stockout DC-weeks” and “Overflow DC-weeks.” General suggested questions remain available after the first answer. |
+
 ## Reviewer reset, message evaluation and chat deadline · December 13
 
 Release `a07bd06` passed [the CI release checks](https://github.com/Sunmin-Ku/Channel_Allocation/actions/runs/49184481365), including the disposable database reset and restore, 19 browser scenarios and the delayed upstream test. After deployment, SSM archived the live database on the encrypted data volume and reported a healthy backend with 240 starter messages, zero drafts and zero approvals. CloudFront and localhost reported build `095886f95c`. CloudFront returned starter revision 1, VERIFIED status and the $7,608,017 baseline. The post-reset fulfillment question reached 100% with 38 transfers in 9.68 seconds.

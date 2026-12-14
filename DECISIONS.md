@@ -4,7 +4,7 @@ The workbench helps a channel planner choose inventory transfers and factory PO 
 
 This file follows the brief's four topics. Full tables (weekly accounting steps, rule types, approval checks, AWS settings, backup) are in [design details](docs/DESIGN_DETAILS.md). Test evidence is in [verification](docs/VERIFICATION.md). Remaining work is in [the build plan](docs/BUILD_PLAN.md).
 
-**Status at submission.** CloudFront and localhost run backend build `095886f95c` from release `a07bd06`. The reviewer reset archives each used session before loading the starter rules. Its PostgreSQL archive restore passed. Independent EBS backups and volume recovery are deferred beyond submission (§4).
+**Status at submission.** CloudFront and localhost run backend build `361eb268ed` from release `92669dc`. The reviewer reset archives each used session before loading the starter rules. Its PostgreSQL archive restore passed. Independent EBS backups and volume recovery are deferred beyond submission (§4).
 
 ## 1. First-screen hierarchy and portfolio ergonomics
 
