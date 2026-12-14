@@ -142,6 +142,13 @@ Between scheduled reviews, close the previous session. On the reviewer EC2 insta
 bash /opt/channel-allocation/reset-reviewer.sh --apply channel-allocation /srv/workbench/review-backups
 ```
 
-The command checks the packaged snapshot and all 240 original messages. A clean database returns immediately. For a used session it stops the backend, archives PostgreSQL on the encrypted data volume, clears reviewer drafts, approvals and message revisions in one transaction, and restarts the same backend. Check the SSM exit status and the printed archive path. Open the base reviewer URL in a fresh private window to avoid restoring browser-local actions or an old draft URL.
+The command checks the packaged snapshot and all 240 original messages. A clean database with the current starter extraction version returns immediately. For a used session it stops the backend, archives PostgreSQL on the encrypted data volume, clears reviewer drafts, approvals and message revisions in one transaction, and restarts the same backend to reload the packaged starter rules. Check the SSM exit status and the printed archive path. Open the base reviewer URL in a fresh private window to avoid restoring browser-local actions or an old draft URL.
 
 Each dirty reset retains a pre-session archive accessible to the operator. To inspect one, restore it into a separate empty PostgreSQL database using `pg_restore --exit-on-error`. These archives share the reviewer's data volume. Independent volume backup and recovery is tracked in the build plan.
+
+
+### Repeat the operations-message evaluation
+
+With a server-side Anthropic key in the environment, run `LIVE_MESSAGE_EVAL=true mvn -f backend/pom.xml -Dtest=LiveMessageEvaluationTest test`. The five cases run against an isolated in-memory database. They check classification, the $55 per-unit pull fee and the W34 carrier cap. A Spanish bulletin also checks that an explicit, week-specific revision can take effect. Ordinary CI runs without a provider key.
+
+CI exercises the real Next.js proxy with a test upstream that delays the assistant response. It checks a successful 55-second reply, a timeout past the 60-second limit, and a successful retry carrying the same draft.

@@ -76,6 +76,10 @@ jobs:
           curl --fail --silent --retry 40 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/actuator/health
           curl --fail --silent --retry 40 --retry-connrefused --retry-delay 1 http://127.0.0.1:3000/ -o /dev/null
           cd frontend && npm run test:e2e
+          curl -fsS http://127.0.0.1:8080/api/portfolio -o "$RUNNER_TEMP/deadline-portfolio.json"
+          kill "$api_pid"
+          wait "$api_pid" || true
+          node checks/chat-deadline.mjs "$RUNNER_TEMP/deadline-portfolio.json" http://127.0.0.1:3000 8080
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

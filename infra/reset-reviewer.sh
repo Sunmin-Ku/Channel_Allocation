@@ -32,7 +32,7 @@ SELECT CASE
    THEN 'unexpected'
  WHEN EXISTS (SELECT 1 FROM approved_allocation) OR EXISTS (SELECT 1 FROM planner_draft)
    OR EXISTS (SELECT 1 FROM rule_head WHERE revision<>1)
-   OR EXISTS (SELECT 1 FROM operational_message WHERE revision<>1)
+   OR EXISTS (SELECT 1 FROM operational_message WHERE revision<>1 OR extractor<>'claude-sonnet-5-5/operations-v2')
    OR EXISTS (SELECT 1 FROM rule_extraction x WHERE NOT EXISTS
      (SELECT 1 FROM operational_message m WHERE m.body_hash=x.body_hash AND m.extractor=x.extractor))
    THEN 'used'
@@ -60,17 +60,17 @@ sql <<'SQL'
 BEGIN;
 DELETE FROM approved_allocation;
 DELETE FROM planner_draft;
-DELETE FROM operational_message WHERE revision>1;
-DELETE FROM rule_extraction x WHERE NOT EXISTS
-  (SELECT 1 FROM operational_message m WHERE m.body_hash=x.body_hash AND m.extractor=x.extractor);
-UPDATE rule_head SET revision=1;
+-- On restart Java relinks the current release's verified bundle to the original sources.
+DELETE FROM operational_message;
+DELETE FROM rule_head;
+DELETE FROM rule_extraction;
 COMMIT;
 SQL
-[[ $(check_state) == clean ]]
 docker start "$backend" >/dev/null
 trap - EXIT
 for attempt in {1..90}; do
   if [[ $(docker inspect --format '{{.State.Health.Status}}' "$backend") == healthy ]]; then
+    [[ $(check_state) == clean ]]
     echo "Starter revision 1, 240 original messages, zero drafts and approvals. Backend healthy."
     exit 0
   fi

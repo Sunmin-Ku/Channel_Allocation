@@ -81,6 +81,8 @@ Repeated runs of this set measure consistency, since temperature cannot be set.
 
 **No fine-tuning.** Inventory and rules change every planning cycle, so weights trained on W34 would be stale by W35, while stored rules are simply superseded. The model only translates text into typed rules, which the prompt, schema and examples cover. Fine-tuning would be reconsidered only if the same interpretation error persists after those are improved, and only with enough labeled examples for separate training and held-out sets.
 
+**Sequential reviewer sessions.** The reviewer login shares one database. Before the next session, an operator can archive and reset it through SSM. Draining the backend gives the archive and reset the same boundary. Reloading the packaged starter rules clears the previous reviewer’s revisions and the server’s cached policy together. A private browser window gives the new reviewer an empty local draft. Concurrent reviewers still share active policy.
+
 **Approval.** Simulation answers "what would happen?"; approval records "which instructions did the reviewer accept, and why?" Planners can simulate and save several versions before choosing one. At approval Java locks the saved draft version and active rule version, re-simulates in the same transaction, and rejects stale, empty or rule-violating plans. Expedited freight above the week's threshold (`MSG-182`: $18,000) requires a written sign-off note. Each draft version can be approved once, and a retried request returns the original receipt. The ledger stores the instructions, fees, baseline and planned costs, reviewer and cited rules, so later rate changes cannot alter what was approved. Approval re-simulates because a carrier can revise a cap while the planner is looking at a preview.
 
 ## 4. Trade-offs and AWS architecture
@@ -102,7 +104,7 @@ Repeated runs of this set measure consistency, since temperature cannot be set.
 
 **Intentional v1 scope cuts.**
 - No Kubernetes, microservices or vector store: one host is enough for a reviewer demo, and rule evidence is found by exact keys (route, product, week, rule version), so semantic search adds nothing yet.
-- Chat returns one completed reply (the Next.js proxy allows 60 seconds) rather than streaming.
+- Chat returns one completed reply. The 60-second proxy window covers model and Java work together. A timeout leaves the submitted question available to retry with the same draft.
 - One shared reviewer login, so approval records a typed reviewer name, not a verified identity.
 - CloudFront → EC2 is plain HTTP inside the locked origin; production would add a domain and HTTPS origin.
 - Single host, no high availability. EC2's built-in automatic recovery keeps the same disk on new hardware.

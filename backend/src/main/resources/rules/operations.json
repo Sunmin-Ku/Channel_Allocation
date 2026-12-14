@@ -1,7 +1,7 @@
 {
   "messageHash" : "6189dcfb50e21da112f3e4583de467100b1398ca4f1fdcd67cae3da19f1f2653",
   "model" : "claude-sonnet-5-5",
-  "version" : "operations-v1",
+  "version" : "operations-v2",
   "byBody" : {
     "064fd3bfb66b0a0b3e66a7dcf36bcd32f4a95394f6b0d3861ac672a2dc8d7c97" : {
       "rules" : [ {
@@ -157,21 +157,6 @@
         "value" : null,
         "supersedes" : null,
         "quote" : "Please preserve Southwest DC's opening inventory on AP-DW01 (500u) and AP-CK01 (420u)"
-      }, {
-        "kind" : "ADVISORY",
-        "fromDc" : "*",
-        "dc" : "Southwest",
-        "mode" : "*",
-        "sku" : "AP-DW01",
-        "po" : "*",
-        "port" : "*",
-        "status" : "*",
-        "operation" : "*",
-        "firstWeek" : 39,
-        "lastWeek" : 40,
-        "value" : null,
-        "supersedes" : null,
-        "quote" : "Fall Refresh demand spikes in W39-W40 (220u/200u on AP-DW01)"
       } ]
     },
     "447bc012e97d7244abb95cff78e9ffbfe61622e3805a43bc2cad1ac53b4a814f" : {
@@ -198,7 +183,7 @@
         "lastWeek" : 37,
         "value" : null,
         "supersedes" : null,
-        "quote" : "Do not treat Midwest DC's opening stock on AP-RF01 (600u) or AP-LA01 (540u) as free surplus to rescue Northeast in W34"
+        "quote" : "shipping ~240u Midwest -> Northeast in W34 passes W34-W35 cleanly then triggers back-to-back W36-W37 Midwest stockouts"
       } ]
     },
     "580f9125876744e0b480d6153a6d53683ccfb05f8b3a9dfdf3d4746e59026e8c" : {
@@ -207,7 +192,7 @@
         "fromDc" : "*",
         "dc" : "*",
         "mode" : "*",
-        "sku" : "*",
+        "sku" : "*20",
         "po" : "*",
         "port" : "*",
         "status" : "*",
@@ -237,7 +222,7 @@
         "lastWeek" : 41,
         "value" : null,
         "supersedes" : null,
-        "quote" : "Western stores enforce our strict 97% OTIF compliance SLA ($72/unit short, 1.5x promo multiplier) through W41"
+        "quote" : "Summit Club's Western stores enforce our strict 97% OTIF compliance SLA ($72/unit short, 1.5x promo multiplier) through W41"
       }, {
         "kind" : "ADVISORY",
         "fromDc" : "*",
@@ -252,7 +237,7 @@
         "lastWeek" : 41,
         "value" : null,
         "supersedes" : null,
-        "quote" : "Maintain >= 2.5w safety stock in West DC after scheduling outbound transfers and West PO deferrals"
+        "quote" : "Maintain >= 2.5w safety stock in West DC after scheduling outbound transfers and West PO deferrals."
       } ]
     },
     "5e8f6e8c38851a13bca468925374ec98c5041fcaf43812c2aa1ca9b38d5bcf27" : {
@@ -270,22 +255,7 @@
         "lastWeek" : 36,
         "value" : null,
         "supersedes" : null,
-        "quote" : "AP-DW01 and AP-CK01 as zero-grace hero SKUs"
-      }, {
-        "kind" : "ADVISORY",
-        "fromDc" : "*",
-        "dc" : "Southeast",
-        "mode" : "*",
-        "sku" : "AP-CK01",
-        "po" : "*",
-        "port" : "*",
-        "status" : "*",
-        "operation" : "*",
-        "firstWeek" : 35,
-        "lastWeek" : 36,
-        "value" : null,
-        "supersedes" : null,
-        "quote" : "AP-DW01 and AP-CK01 as zero-grace hero SKUs"
+        "quote" : "Confirming AP-DW01 and AP-CK01 as zero-grace hero SKUs across Coastal Appliance's Southeast promo circulars in W35-W36 and W39-W40"
       }, {
         "kind" : "ADVISORY",
         "fromDc" : "*",
@@ -300,7 +270,22 @@
         "lastWeek" : 40,
         "value" : null,
         "supersedes" : null,
-        "quote" : "AP-DW01 and AP-CK01 as zero-grace hero SKUs"
+        "quote" : "Confirming AP-DW01 and AP-CK01 as zero-grace hero SKUs across Coastal Appliance's Southeast promo circulars in W35-W36 and W39-W40"
+      }, {
+        "kind" : "ADVISORY",
+        "fromDc" : "*",
+        "dc" : "Southeast",
+        "mode" : "*",
+        "sku" : "AP-CK01",
+        "po" : "*",
+        "port" : "*",
+        "status" : "*",
+        "operation" : "*",
+        "firstWeek" : 35,
+        "lastWeek" : 36,
+        "value" : null,
+        "supersedes" : null,
+        "quote" : "Confirming AP-DW01 and AP-CK01 as zero-grace hero SKUs across Coastal Appliance's Southeast promo circulars in W35-W36 and W39-W40"
       }, {
         "kind" : "ADVISORY",
         "fromDc" : "*",
@@ -315,7 +300,22 @@
         "lastWeek" : 40,
         "value" : null,
         "supersedes" : null,
-        "quote" : "AP-DW01 and AP-CK01 as zero-grace hero SKUs"
+        "quote" : "Confirming AP-DW01 and AP-CK01 as zero-grace hero SKUs across Coastal Appliance's Southeast promo circulars in W35-W36 and W39-W40"
+      }, {
+        "kind" : "ADVISORY",
+        "fromDc" : "*",
+        "dc" : "*",
+        "mode" : "*",
+        "sku" : "*",
+        "po" : "*",
+        "port" : "*",
+        "status" : "MISSING_FEED",
+        "operation" : "*",
+        "firstWeek" : 34,
+        "lastWeek" : 41,
+        "value" : null,
+        "supersedes" : null,
+        "quote" : "exclude that week from sell-through averages rather than counting missing cells as zero"
       } ]
     },
     "5f6b379d7d95272ac2033c6523e1d0c1596ebb002d692834003a28cb16035595" : {
@@ -381,7 +381,7 @@
         "lastWeek" : 41,
         "value" : 18000,
         "supersedes" : null,
-        "quote" : "Whenever total Expedited_Team freight in any single planning week exceeds $18,000 across the network, planners must attach a written VP sign-off summary"
+        "quote" : "Whenever total Expedited_Team freight in any single planning week exceeds $18,000 across the network"
       } ]
     },
     "dcf7e3e71febfe7ab39f1251d125720e2a8fa28e4e78cc2263902192d1d56de3" : {
@@ -465,7 +465,7 @@
         "lastWeek" : 41,
         "value" : null,
         "supersedes" : null,
-        "quote" : "Adjust W34-W41 West factory POs (Factory Scheduled) and inter-DC transfers instead."
+        "quote" : "Adjust W34-W41 West factory POs (Factory Scheduled) and inter-DC transfers instead"
       } ]
     },
     "e2cda976182602af37c91fe8fe13fb52cde392881528e8299db74f9ff0b43d66" : {
@@ -501,7 +501,22 @@
         "lastWeek" : 41,
         "value" : 6,
         "supersedes" : null,
-        "quote" : "$6/unit/week 3PL overflow surcharge on excess units above 10.0w"
+        "quote" : "$6/unit/week 3PL overflow surcharge"
+      }, {
+        "kind" : "ADVISORY",
+        "fromDc" : "*",
+        "dc" : "West",
+        "mode" : "*",
+        "sku" : "*",
+        "po" : "*",
+        "port" : "*",
+        "status" : "*",
+        "operation" : "*",
+        "firstWeek" : 34,
+        "lastWeek" : 41,
+        "value" : null,
+        "supersedes" : null,
+        "quote" : "Ontario West DC pallet utilization is at 23,650 / 24,000 pallets"
       }, {
         "kind" : "ADVISORY",
         "fromDc" : "*",
@@ -516,7 +531,7 @@
         "lastWeek" : 41,
         "value" : null,
         "supersedes" : null,
-        "quote" : "Defer excess W34-W41 West factory POs while transferring stock East."
+        "quote" : "Defer excess W34-W41 West factory POs while transferring stock East"
       } ]
     },
     "f5ab261054ca5846f82a70b88ce5b536d629c664f835f17ebb1be45c09eae8db" : {
