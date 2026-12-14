@@ -68,7 +68,7 @@ A message that would contradict layer 1, or change a snapshot field outside its 
 | Changed starter file | A changed import starts at revision 0. The background worker validates matching SQL or bundled extractions and extracts unseen texts. It checkpoints completed bodies, retries after five minutes and activates the complete set of current message IDs and timestamps in a single transaction |
 | Reviewer message | Extracted on submission through the same schema (two concurrent calls at most), then published as a new rule version |
 | Versioning | Every simulation and approval records the rule version |
-| Failures | A provider failure returns a safe error; the previous rule version stays active |
+| Reviewer message extraction failure | The server returns HTTP 503. The previous rules stay active for simulations and approvals. The form keeps the message text so the reviewer can manually retry by selecting **Extract and publish** again. |
 
 ## AI runtime
 
@@ -77,7 +77,7 @@ A message that would contradict layer 1, or change a snapshot field outside its 
 - Each provider call has a fixed timeout and the SDK does not retry (`maxRetries(0)`), so retries never multiply across layers. Provider errors and credentials never reach the client.
 - If only the narrative fails, the Java result is still shown.
 - Chat and message requests have size limits, and provider calls have their own concurrency limits, to cap abuse and cost. A circuit breaker was planned and is not implemented.
-- A missing or pending restriction is never presented as permission: exploration continues with a warning, and approval stays blocked.
+- An incomplete starter import or a conflict in the active rules blocks new approvals. A failed reviewer submission creates no pending rule, so an otherwise valid plan can still be approved under the active rules.
 - Logs record request IDs, failure categories, elapsed time and snapshot and plan versions, never secrets or whole conversations. No permissive production CORS.
 
 ## Approval
